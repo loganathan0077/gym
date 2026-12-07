@@ -1,0 +1,53 @@
+import { supabase } from '@/lib/supabase'
+import type { Member } from '@/types/database'
+
+export const memberService = {
+  async list() {
+    const { data, error } = await supabase
+      .from('members')
+      .select('*')
+      .order('created_at', { ascending: false })
+    if (error) throw error
+    return (data || []) as Member[]
+  },
+
+  async registerWithMembership(params: {
+    p_organization_id: string
+    p_branch_id: string
+    p_full_name: string
+    p_mobile: string
+    p_gender: string
+    p_email?: string | null
+    p_whatsapp_number?: string | null
+    p_dob?: string | null
+    p_address?: string | null
+    p_emergency_contact?: string | null
+    p_blood_group?: string | null
+    p_assigned_trainer_id?: string | null
+    p_plan_id?: string | null
+    p_offer_id?: string | null
+    p_start_date?: string
+    p_expiry_date?: string
+    p_original_price?: number
+    p_discount_amount?: number
+    p_final_price?: number
+    p_paid_amount?: number
+    p_payment_method?: string
+    p_payment_notes?: string | null
+  }) {
+    const { data, error } = await supabase.rpc('register_member_with_membership', params)
+    if (error) throw error
+    return data
+  },
+
+  async update(id: string, payload: Partial<Member>) {
+    const { data, error } = await supabase
+      .from('members')
+      .update({ ...payload, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .single()
+    if (error) throw error
+    return data as Member
+  },
+}
