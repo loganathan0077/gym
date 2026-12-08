@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { differenceInDays, parseISO } from 'date-fns'
 import { useAuth } from '@/contexts/AuthContext'
 import { demoStore } from '@/lib/demoStore'
 import { supabase } from '@/lib/supabase'
 import type { Membership } from '@/types/database'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw, RotateCw } from 'lucide-react'
 
 export function RenewalsPage() {
-  const { profile, organization, activeBranchFilterIds, isDemoMode } = useAuth()
+  const { profile, organization, activeBranchFilterIds, hasPermission, isDemoMode } = useAuth()
+  const navigate = useNavigate()
   const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
+  const canRenew = hasPermission('memberships', 'create')
   const [tab, setTab] = useState<'upcoming' | 'expired'>('upcoming')
   const [memberships, setMemberships] = useState<Membership[]>([])
 
@@ -88,13 +91,14 @@ export function RenewalsPage() {
               <th className="px-4 py-3">Mobile</th>
               <th className="px-4 py-3">Current Plan</th>
               <th className="px-4 py-3">Expiry Date</th>
-              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3">{tab === 'expired' ? 'Expired Duration' : 'Status'}</th>
+              {canRenew && <th className="px-4 py-3 text-right">Actions</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                <td colSpan={canRenew ? 7 : 6} className="px-4 py-8 text-center text-muted-foreground">
                   No {tab} memberships found for this view.
                 </td>
               </tr>
@@ -122,6 +126,22 @@ export function RenewalsPage() {
                         : `Expired ${Math.abs(r.daysLeft)}d ago`}
                     </span>
                   </td>
+                  {canRenew && (
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          navigate(
+                            `/memberships?memberId=${r.member_id}&mode=renew&previousMembershipId=${r.id}`
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                      >
+                        <RotateCw className="h-3.5 w-3.5" />
+                        Renew
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))
             )}

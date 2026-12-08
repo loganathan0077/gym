@@ -1339,7 +1339,11 @@ export const demoStore = {
     emit()
   },
 
-  addMembership(membership: Membership, initialPayment?: Payment) {
+  addMembership(
+    membership: Membership,
+    initialPayment?: Payment,
+    options?: { isRenewal?: boolean; previousMembershipId?: string; actorId?: string }
+  ) {
     const balances = calculateMembershipBalances(membership)
     const enriched: Membership = {
       ...membership,
@@ -1347,9 +1351,38 @@ export const demoStore = {
       payment_status: balances.paymentStatus,
     }
     state.memberships = [enriched, ...state.memberships]
+    // Activate member without overwriting previous membership history
+    state.members = state.members.map((m) =>
+      m.id === membership.member_id
+        ? { ...m, status: 'active', updated_at: new Date().toISOString() }
+        : m
+    )
     if (initialPayment) {
       state.payments = [initialPayment, ...state.payments]
     }
+    state.auditLogs = [
+      {
+        id: makeId('al'),
+        organization_id: membership.organization_id,
+        branch_id: membership.branch_id,
+        user_id: options?.actorId || 'demo-user-id',
+        action: options?.isRenewal ? 'MEMBERSHIP_RENEW' : 'MEMBERSHIP_ACTIVATE',
+        module: 'memberships',
+        record_id: membership.id,
+        old_values: options?.previousMembershipId
+          ? { previous_membership_id: options.previousMembershipId }
+          : null,
+        new_values: {
+          member_id: membership.member_id,
+          plan_id: membership.plan_id,
+          expiry_date: membership.expiry_date,
+          final_price: membership.final_price,
+          paid_amount: membership.paid_amount,
+        },
+        created_at: new Date().toISOString(),
+      },
+      ...state.auditLogs,
+    ]
     emit()
     return enriched
   },
