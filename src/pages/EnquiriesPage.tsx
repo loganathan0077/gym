@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useAuth } from '@/contexts/AuthContext'
+import { demoStore } from '@/lib/demoStore'
 import { enquiryService } from '@/services/enquiryService'
 import type { Enquiry } from '@/types/database'
 import { MessageSquare, Plus, X } from 'lucide-react'
@@ -19,7 +20,8 @@ const enquirySchema = z.object({
 type EnquiryFormValues = z.infer<typeof enquirySchema>
 
 export function EnquiriesPage() {
-  const { profile, isDemoMode } = useAuth()
+  const { profile, organization, activeBranchFilterIds, activeBranchForCreate, branches, isDemoMode } = useAuth()
+  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
   const [enquiries, setEnquiries] = useState<Enquiry[]>([])
   const [modalOpen, setModalOpen] = useState(false)
   const { register, handleSubmit, reset, formState: { isSubmitting } } = useForm<EnquiryFormValues>({
@@ -29,28 +31,30 @@ export function EnquiriesPage() {
 
   useEffect(() => {
     if (isDemoMode) {
-      setEnquiries([
-        { id: 'e1', organization_id: 'demo', branch_id: 'demo-branch-1', full_name: 'Karan Mehta', phone: '9822334455', enquiry_date: '2026-12-05', follow_up_date: '2026-12-08', status: 'interested', notes: 'Interested in 6-month plan' },
-      ])
-    } else {
-      enquiryService.list().then(setEnquiries)
+      setEnquiries(demoStore.getEnquiries(orgId, activeBranchFilterIds))
+      return demoStore.subscribe(() => setEnquiries(demoStore.getEnquiries(orgId, activeBranchFilterIds)))
     }
-  }, [isDemoMode])
+    enquiryService.list(orgId, activeBranchFilterIds).then(setEnquiries)
+  }, [activeBranchFilterIds, isDemoMode, orgId])
 
   const onSubmit = async (values: EnquiryFormValues) => {
+    const branchId = activeBranchForCreate || branches[0]?.id || profile?.default_branch_id
+    if (!branchId) return
     if (isDemoMode) {
-      setEnquiries((prev) => [
-        { id: crypto.randomUUID(), organization_id: 'demo', branch_id: 'demo-branch-1', enquiry_date: new Date().toISOString().split('T')[0], ...values },
-        ...prev,
-      ])
+      demoStore.addEnquiry({
+        organization_id: orgId,
+        branch_id: branchId,
+        enquiry_date: new Date().toISOString().split('T')[0],
+        ...values,
+      })
       setModalOpen(false)
       reset()
       return
     }
     const created = await enquiryService.create({
       ...values,
-      organization_id: profile?.organization_id,
-      branch_id: profile?.default_branch_id || undefined,
+      organization_id: orgId,
+      branch_id: branchId,
     })
     setEnquiries((prev) => [created, ...prev])
     setModalOpen(false)

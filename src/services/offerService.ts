@@ -2,11 +2,13 @@ import { supabase } from '@/lib/supabase'
 import type { Offer } from '@/types/database'
 
 export const offerService = {
-  async list() {
-    const { data, error } = await supabase
+  async list(organizationId?: string) {
+    let query = supabase
       .from('offers')
       .select('*')
       .order('created_at', { ascending: false })
+    if (organizationId) query = query.eq('organization_id', organizationId)
+    const { data, error } = await query
     if (error) throw error
     return (data || []) as Offer[]
   },

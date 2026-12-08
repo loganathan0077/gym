@@ -1,14 +1,19 @@
 import { supabase } from '@/lib/supabase'
 
 export const attendanceService = {
-  async listToday() {
+  async listToday(organizationId?: string, branchIds?: string[] | null) {
     const startOfDay = new Date()
     startOfDay.setHours(0, 0, 0, 0)
-    const { data, error } = await supabase
+    let query = supabase
       .from('attendance')
       .select('*, member:members(member_code, full_name, mobile, status)')
       .gte('check_in_time', startOfDay.toISOString())
       .order('check_in_time', { ascending: false })
+    if (organizationId) query = query.eq('organization_id', organizationId)
+    if (branchIds && branchIds.length > 0) {
+      query = branchIds.length === 1 ? query.eq('branch_id', branchIds[0]) : query.in('branch_id', branchIds)
+    }
+    const { data, error } = await query
     if (error) throw error
     return data || []
   },

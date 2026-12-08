@@ -76,10 +76,13 @@ body {
     visibility: hidden;
   }
   .print-joining-form,
-  .print-joining-form * {
+  .print-joining-form *,
+  .print-receipt,
+  .print-receipt * {
     visibility: visible;
   }
-  .print-joining-form {
+  .print-joining-form,
+  .print-receipt {
     position: absolute;
     left: 0;
     top: 0;

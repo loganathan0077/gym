@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useAuth } from '@/contexts/AuthContext'
+import { demoStore } from '@/lib/demoStore'
 import { expenseService } from '@/services/expenseService'
 import type { Expense } from '@/types/database'
 import { Wallet, Plus, X } from 'lucide-react'
@@ -18,7 +19,8 @@ const expenseSchema = z.object({
 type ExpenseFormValues = z.infer<typeof expenseSchema>
 
 export function ExpensesPage() {
-  const { profile, isDemoMode } = useAuth()
+  const { profile, organization, activeBranchFilterIds, activeBranchForCreate, branches, isDemoMode } = useAuth()
+  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [modalOpen, setModalOpen] = useState(false)
   const { register, handleSubmit, reset, formState: { isSubmitting } } = useForm<ExpenseFormValues>({
@@ -28,26 +30,25 @@ export function ExpensesPage() {
 
   useEffect(() => {
     if (isDemoMode) {
-      setExpenses([
-        { id: 'ex1', organization_id: 'demo', branch_id: 'demo-branch-1', category_name: 'Rent', description: 'Monthly branch rent', amount: 45000, expense_date: '2026-12-01', payment_method: 'bank_transfer' },
-        { id: 'ex2', organization_id: 'demo', branch_id: 'demo-branch-1', category_name: 'Electricity', description: 'Power bill', amount: 12500, expense_date: '2026-12-03', payment_method: 'upi' },
-      ])
-    } else {
-      expenseService.list().then(setExpenses)
+      setExpenses(demoStore.getExpenses(orgId, activeBranchFilterIds))
+      return demoStore.subscribe(() => setExpenses(demoStore.getExpenses(orgId, activeBranchFilterIds)))
     }
-  }, [isDemoMode])
+    expenseService.list(orgId, activeBranchFilterIds).then(setExpenses)
+  }, [activeBranchFilterIds, isDemoMode, orgId])
 
   const onSubmit = async (values: ExpenseFormValues) => {
+    const branchId = activeBranchForCreate || branches[0]?.id || profile?.default_branch_id
+    if (!branchId) return
     if (isDemoMode) {
-      setExpenses((prev) => [{ id: crypto.randomUUID(), organization_id: 'demo', branch_id: 'demo-branch-1', ...values }, ...prev])
+      demoStore.addExpense({ organization_id: orgId, branch_id: branchId, ...values })
       setModalOpen(false)
       reset()
       return
     }
     const created = await expenseService.create({
       ...values,
-      organization_id: profile?.organization_id,
-      branch_id: profile?.default_branch_id || undefined,
+      organization_id: orgId,
+      branch_id: branchId,
     })
     setExpenses((prev) => [created, ...prev])
     setModalOpen(false)

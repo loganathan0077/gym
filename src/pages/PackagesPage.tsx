@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useAuth } from '@/contexts/AuthContext'
+import { demoStore } from '@/lib/demoStore'
 import { packageService } from '@/services/packageService'
 import type { MembershipPlan } from '@/types/database'
 import { Package, Plus, Edit2, Trash2, X } from 'lucide-react'
@@ -20,7 +21,8 @@ const packageSchema = z.object({
 type PackageFormValues = z.infer<typeof packageSchema>
 
 export function PackagesPage() {
-  const { profile, hasPermission, isDemoMode } = useAuth()
+  const { profile, organization, activeBranchFilterIds, hasPermission, isDemoMode } = useAuth()
+  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
   const [plans, setPlans] = useState<MembershipPlan[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -42,13 +44,9 @@ export function PackagesPage() {
     setError(null)
     try {
       if (isDemoMode) {
-        setPlans([
-          { id: 'p1', organization_id: 'demo', branch_id: null, name: '1 Month Basic', duration_value: 1, duration_unit: 'months', original_price: 2000, selling_price: 1800, status: 'active' },
-          { id: 'p2', organization_id: 'demo', branch_id: null, name: '3 Months Pro', duration_value: 3, duration_unit: 'months', original_price: 5500, selling_price: 4800, status: 'active' },
-          { id: 'p3', organization_id: 'demo', branch_id: null, name: '12 Months Annual', duration_value: 12, duration_unit: 'months', original_price: 18000, selling_price: 15000, status: 'active' },
-        ])
+        setPlans(demoStore.getPlans(orgId, activeBranchFilterIds))
       } else {
-        setPlans(await packageService.list())
+        setPlans(await packageService.list(orgId))
       }
     } catch (err: any) {
       setError(err.message || 'Failed to load packages')
@@ -59,7 +57,9 @@ export function PackagesPage() {
 
   useEffect(() => {
     loadPlans()
-  }, [isDemoMode])
+    if (!isDemoMode) return
+    return demoStore.subscribe(() => setPlans(demoStore.getPlans(orgId, activeBranchFilterIds)))
+  }, [activeBranchFilterIds, isDemoMode, orgId])
 
   const openCreate = () => {
     setEditing(null)
@@ -86,9 +86,9 @@ export function PackagesPage() {
     try {
       if (isDemoMode) {
         if (editing) {
-          setPlans((prev) => prev.map((p) => (p.id === editing.id ? { ...p, ...values } : p)))
+          demoStore.updatePlan(editing.id, values)
         } else {
-          setPlans((prev) => [{ id: crypto.randomUUID(), organization_id: 'demo', branch_id: null, ...values }, ...prev])
+          demoStore.addPlan({ organization_id: orgId, branch_id: null, ...values })
         }
         setModalOpen(false)
         return
@@ -96,7 +96,7 @@ export function PackagesPage() {
       if (editing) {
         await packageService.update(editing.id, values)
       } else {
-        await packageService.create({ ...values, organization_id: profile?.organization_id })
+        await packageService.create({ ...values, organization_id: orgId })
       }
       setModalOpen(false)
       await loadPlans()
@@ -108,7 +108,7 @@ export function PackagesPage() {
   const handleDelete = async (id: string) => {
     try {
       if (isDemoMode) {
-        setPlans((prev) => prev.filter((p) => p.id !== id))
+        demoStore.deletePlan(id)
         return
       }
       await packageService.remove(id)

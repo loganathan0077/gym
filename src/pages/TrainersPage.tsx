@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useAuth } from '@/contexts/AuthContext'
+import { demoStore } from '@/lib/demoStore'
 import { supabase } from '@/lib/supabase'
 import { Dumbbell, Plus, Search, X } from 'lucide-react'
 
@@ -17,7 +18,8 @@ const trainerSchema = z.object({
 type TrainerForm = z.infer<typeof trainerSchema>
 
 export function TrainersPage() {
-  const { profile, isDemoMode } = useAuth()
+  const { profile, organization, activeBranchFilterIds, activeBranchForCreate, branches, isDemoMode } = useAuth()
+  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
   const [trainers, setTrainers] = useState<any[]>([])
   const [search, setSearch] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
@@ -30,29 +32,35 @@ export function TrainersPage() {
 
   useEffect(() => {
     if (isDemoMode) {
-      setTrainers([
-        { id: 't1', full_name: 'Vikram Singh', mobile: '9876511122', email: 'vikram@gymflow.local', specialization: 'Strength & Conditioning', status: 'active' },
-        { id: 't2', full_name: 'Ananya Rao', mobile: '9876533344', email: 'ananya@gymflow.local', specialization: 'Yoga & Mobility', status: 'active' },
-      ])
-      return
+      setTrainers(demoStore.getTrainers(orgId, activeBranchFilterIds))
+      return demoStore.subscribe(() => setTrainers(demoStore.getTrainers(orgId, activeBranchFilterIds)))
     }
-    supabase.from('trainers').select('*').order('created_at', { ascending: false }).then(({ data, error }) => {
+    let query = supabase.from('trainers').select('*').eq('organization_id', orgId).order('created_at', { ascending: false })
+    if (activeBranchFilterIds && activeBranchFilterIds.length > 0) {
+      query = activeBranchFilterIds.length === 1 ? query.eq('branch_id', activeBranchFilterIds[0]) : query.in('branch_id', activeBranchFilterIds)
+    }
+    query.then(({ data, error }) => {
       if (error) setError(error.message)
       else setTrainers(data || [])
     })
-  }, [isDemoMode])
+  }, [activeBranchFilterIds, isDemoMode, orgId])
 
   const onSubmit = async (values: TrainerForm) => {
     setError(null)
+    const branchId = activeBranchForCreate || branches[0]?.id || profile?.default_branch_id
+    if (!branchId) {
+      setError('No active branch available')
+      return
+    }
     if (isDemoMode) {
-      setTrainers((prev) => [{ id: crypto.randomUUID(), ...values }, ...prev])
+      demoStore.addTrainer({ organization_id: orgId, branch_id: branchId, ...values })
       setModalOpen(false)
       reset()
       return
     }
     const { data, error } = await supabase
       .from('trainers')
-      .insert({ ...values, organization_id: profile?.organization_id, branch_id: profile?.default_branch_id })
+      .insert({ ...values, organization_id: orgId, branch_id: branchId })
       .select()
       .single()
     if (error) { setError(error.message); return }

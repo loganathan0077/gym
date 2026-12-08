@@ -1,5 +1,8 @@
 export type RoleSlug =
+  | 'platform_super_admin'
   | 'super_admin'
+  | 'organization_owner'
+  | 'organization_admin'
   | 'admin'
   | 'branch_manager'
   | 'receptionist'
@@ -26,6 +29,26 @@ export interface Role {
   is_system: boolean
 }
 
+export interface UserBranchAssignment {
+  id: string
+  organization_id: string
+  user_id: string
+  branch_id: string
+  is_default: boolean
+  branch?: Branch
+  created_at?: string
+}
+
+export interface OrganizationMember {
+  id: string
+  organization_id: string
+  user_id: string
+  role_id: string
+  is_owner: boolean
+  status: 'active' | 'inactive' | 'suspended'
+  role?: Role
+}
+
 export interface UserProfile {
   id: string
   organization_id: string
@@ -40,6 +63,8 @@ export interface UserProfile {
   date_of_joining?: string
   status: 'active' | 'inactive' | 'suspended'
   last_login_at?: string
+  assigned_branch_ids?: string[]
+  branch_assignments?: UserBranchAssignment[]
 }
 
 export interface Branch {
@@ -48,9 +73,13 @@ export interface Branch {
   name: string
   code: string
   address?: string
+  city?: string
+  state?: string
+  pin_code?: string
   contact_number?: string
   email?: string
   manager_id?: string | null
+  manager?: { id: string; full_name: string } | null
   opening_date?: string
   status: 'active' | 'inactive'
 }
@@ -67,6 +96,7 @@ export interface Member {
   mobile: string
   whatsapp_number?: string
   email?: string
+  aadhaar_number?: string | null
   address?: string
   emergency_contact?: string
   blood_group?: string
@@ -75,6 +105,7 @@ export interface Member {
   notes?: string
   status: 'active' | 'inactive' | 'expired' | 'frozen' | 'cancelled'
   created_at: string
+  updated_at?: string
 }
 
 export interface MembershipPlan {
@@ -116,6 +147,38 @@ export interface Offer {
   status: 'active' | 'inactive' | 'expired'
 }
 
+export interface Organization {
+  id: string
+  name: string
+  slug: string
+  logo_url?: string | null
+  phone?: string | null
+  email?: string | null
+  address?: string | null
+  city?: string | null
+  state?: string | null
+  country?: string | null
+  pin_code?: string | null
+  website?: string | null
+  gst_number?: string | null
+  currency: string
+  timezone: string
+  status: 'active' | 'inactive' | 'suspended'
+}
+
+export interface OrganizationSettings {
+  id: string
+  organization_id: string
+  branding_primary_color?: string | null
+  receipt_footer?: string | null
+  allow_cross_branch_checkin: boolean
+  auto_generate_branch_code: boolean
+  updated_by?: string | null
+  updated_at?: string
+}
+
+export type MembershipPaymentStatus = 'pending' | 'partially_paid' | 'paid'
+
 export interface Membership {
   id: string
   organization_id: string
@@ -129,9 +192,28 @@ export interface Membership {
   discount_amount: number
   final_price: number
   paid_amount: number
+  outstanding_balance?: number
+  payment_status?: MembershipPaymentStatus
   status: 'active' | 'upcoming' | 'expiring_soon' | 'expired' | 'frozen' | 'cancelled'
   member?: Member
   plan?: MembershipPlan
+  branch?: Branch
+  created_at?: string
+  updated_at?: string
+}
+
+export type PaymentMethod = 'cash' | 'upi' | 'card' | 'mixed' | 'bank_transfer' | 'other'
+export type AllocationMethod = 'cash' | 'upi' | 'card' | 'bank_transfer'
+
+export interface PaymentAllocation {
+  id: string
+  organization_id: string
+  payment_id: string
+  method: AllocationMethod
+  amount: number
+  reference_id?: string | null
+  cash_received?: number | null
+  created_at?: string
 }
 
 export interface Payment {
@@ -142,11 +224,51 @@ export interface Payment {
   membership_id?: string | null
   transaction_code: string
   amount: number
-  payment_method: 'cash' | 'upi' | 'bank_transfer' | 'card' | 'other'
+  payment_method: PaymentMethod
   payment_type: 'full' | 'partial' | 'advance'
   payment_date: string
-  notes?: string
+  notes?: string | null
+  reference_id?: string | null
+  cash_received?: number | null
+  previous_paid_amount?: number
+  remaining_balance?: number
+  collected_by?: string | null
+  collected_by_name?: string | null
+  status?: 'completed' | 'pending' | 'failed' | 'refunded' | 'reversed'
+  idempotency_key?: string | null
+  created_at?: string
   member?: Member
+  membership?: Membership
+  branch?: Branch
+  allocations?: PaymentAllocation[]
+}
+
+export interface PaymentRefund {
+  id: string
+  organization_id: string
+  branch_id: string
+  payment_id: string
+  member_id: string
+  amount: number
+  reason: string
+  status: 'pending' | 'approved' | 'rejected'
+  requested_by?: string | null
+  approved_by?: string | null
+  refunded_at?: string | null
+  created_at?: string
+}
+
+export interface AuditLog {
+  id: string
+  organization_id: string
+  branch_id?: string | null
+  user_id?: string | null
+  action: string
+  module: string
+  record_id?: string | null
+  old_values?: Record<string, any> | null
+  new_values?: Record<string, any> | null
+  created_at: string
 }
 
 export interface Expense {

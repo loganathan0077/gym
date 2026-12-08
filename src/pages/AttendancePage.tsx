@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
+import { demoStore } from '@/lib/demoStore'
 import { attendanceService } from '@/services/attendanceService'
 import { memberService } from '@/services/memberService'
 import type { Member } from '@/types/database'
 import { CalendarCheck, LogIn, LogOut, Search } from 'lucide-react'
 
 export function AttendancePage() {
-  const { profile, isDemoMode } = useAuth()
+  const { profile, organization, activeBranchFilterIds, isDemoMode } = useAuth()
+  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
   const [records, setRecords] = useState<any[]>([])
   const [members, setMembers] = useState<Member[]>([])
   const [search, setSearch] = useState('')
@@ -15,17 +17,15 @@ export function AttendancePage() {
   useEffect(() => {
     const load = async () => {
       if (isDemoMode) {
-        setMembers([
-          { id: '1', organization_id: 'demo', branch_id: 'demo-branch-1', member_code: 'GYM-1001', full_name: 'Aarav Sharma', mobile: '9876543210', joining_date: '2026-10-01', status: 'active', created_at: '' },
-          { id: '2', organization_id: 'demo', branch_id: 'demo-branch-1', member_code: 'GYM-1002', full_name: 'Priya Nair', mobile: '9876501234', joining_date: '2026-11-15', status: 'active', created_at: '' },
-        ])
-        setRecords([
-          { id: 'a1', member_id: '1', check_in_time: new Date().toISOString(), check_in_method: 'manual', member: { member_code: 'GYM-1001', full_name: 'Aarav Sharma', status: 'active' } },
-        ])
+        setMembers(demoStore.getMembers(orgId, activeBranchFilterIds))
+        setRecords(demoStore.getAttendance(orgId, activeBranchFilterIds))
         return
       }
       try {
-        const [att, mems] = await Promise.all([attendanceService.listToday(), memberService.list()])
+        const [att, mems] = await Promise.all([
+          attendanceService.listToday(orgId, activeBranchFilterIds),
+          memberService.list(orgId, activeBranchFilterIds),
+        ])
         setRecords(att)
         setMembers(mems)
       } catch (err: any) {
@@ -33,7 +33,12 @@ export function AttendancePage() {
       }
     }
     load()
-  }, [isDemoMode])
+    if (!isDemoMode) return
+    return demoStore.subscribe(() => {
+      setMembers(demoStore.getMembers(orgId, activeBranchFilterIds))
+      setRecords(demoStore.getAttendance(orgId, activeBranchFilterIds))
+    })
+  }, [activeBranchFilterIds, isDemoMode, orgId])
 
   const handleCheckIn = async (member: Member) => {
     setError(null)
@@ -46,15 +51,19 @@ export function AttendancePage() {
       return
     }
     if (isDemoMode) {
-      setRecords((prev) => [
-        { id: crypto.randomUUID(), member_id: member.id, check_in_time: new Date().toISOString(), check_in_method: 'search', member },
-        ...prev,
-      ])
+      demoStore.checkIn({
+        organization_id: orgId,
+        branch_id: member.branch_id,
+        member_id: member.id,
+        check_in_method: 'search',
+        recorded_by: profile?.id,
+        member,
+      })
       return
     }
     try {
       const rec = await attendanceService.checkIn({
-        organization_id: profile!.organization_id,
+        organization_id: orgId,
         branch_id: member.branch_id,
         member_id: member.id,
         check_in_method: 'search',
@@ -68,7 +77,7 @@ export function AttendancePage() {
 
   const handleCheckOut = async (id: string) => {
     if (isDemoMode) {
-      setRecords((prev) => prev.map((r) => (r.id === id ? { ...r, check_out_time: new Date().toISOString() } : r)))
+      demoStore.checkOut(id)
       return
     }
     await attendanceService.checkOut(id)

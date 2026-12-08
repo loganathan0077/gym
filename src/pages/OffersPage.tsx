@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useAuth } from '@/contexts/AuthContext'
+import { demoStore } from '@/lib/demoStore'
 import { offerService } from '@/services/offerService'
 import type { Offer } from '@/types/database'
 import { Tag, Plus, X } from 'lucide-react'
@@ -23,7 +24,8 @@ const offerSchema = z.object({
 type OfferFormValues = z.infer<typeof offerSchema>
 
 export function OffersPage() {
-  const { profile, hasPermission, isDemoMode } = useAuth()
+  const { profile, organization, activeBranchFilterIds, hasPermission, isDemoMode } = useAuth()
+  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
   const [offers, setOffers] = useState<Offer[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -52,12 +54,9 @@ export function OffersPage() {
     setLoading(true)
     try {
       if (isDemoMode) {
-        setOffers([
-          { id: 'o1', organization_id: 'demo', branch_id: null, name: 'New Year 20% Off', offer_type: 'percentage_discount', discount_percentage: 20, discount_amount: 0, bonus_days: 0, bonus_months: 0, start_date: '2026-01-01', end_date: '2027-01-31', usage_count: 12, is_approved: true, status: 'active' },
-          { id: 'o2', organization_id: 'demo', branch_id: null, name: '+15 Bonus Days', offer_type: 'bonus_duration', discount_percentage: 0, discount_amount: 0, bonus_days: 15, bonus_months: 0, start_date: '2026-01-01', end_date: '2027-01-31', usage_count: 8, is_approved: true, status: 'active' },
-        ])
+        setOffers(demoStore.getOffers(orgId, activeBranchFilterIds))
       } else {
-        setOffers(await offerService.list())
+        setOffers(await offerService.list(orgId))
       }
     } catch (err: any) {
       setError(err.message || 'Failed to load offers')
@@ -68,18 +67,20 @@ export function OffersPage() {
 
   useEffect(() => {
     loadOffers()
-  }, [isDemoMode])
+    if (!isDemoMode) return
+    return demoStore.subscribe(() => setOffers(demoStore.getOffers(orgId, activeBranchFilterIds)))
+  }, [activeBranchFilterIds, isDemoMode, orgId])
 
   const onSubmit = async (values: OfferFormValues) => {
     setError(null)
     try {
       if (isDemoMode) {
-        setOffers((prev) => [{ id: crypto.randomUUID(), organization_id: 'demo', branch_id: null, usage_count: 0, ...values }, ...prev])
+        demoStore.addOffer({ organization_id: orgId, branch_id: null, usage_count: 0, ...values })
         setModalOpen(false)
         reset()
         return
       }
-      await offerService.create({ ...values, organization_id: profile?.organization_id })
+      await offerService.create({ ...values, organization_id: orgId })
       setModalOpen(false)
       reset()
       await loadOffers()

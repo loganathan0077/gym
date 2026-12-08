@@ -1,34 +1,23 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
+import { demoStore } from '@/lib/demoStore'
 import { supabase } from '@/lib/supabase'
 import { calculateMembershipDetails } from '@/lib/membership-utils'
+import {
+  calculateMembershipBalances,
+  generateReceiptNumber,
+  searchMembers,
+} from '@/lib/payment-utils'
 import { memberService } from '@/services/memberService'
 import { packageService } from '@/services/packageService'
 import { offerService } from '@/services/offerService'
-import type { Member, Membership, MembershipPlan, Offer } from '@/types/database'
+import type { Member, Membership, MembershipPlan, Offer, Payment } from '@/types/database'
 import { CreditCard, Search, UserCheck, CheckCircle2, Printer, X } from 'lucide-react'
 
-const DEMO_PLANS: MembershipPlan[] = [
-  { id: 'p1', organization_id: 'demo', branch_id: null, name: '1 Month Basic', duration_value: 1, duration_unit: 'months', original_price: 2000, selling_price: 1800, status: 'active' },
-  { id: 'p2', organization_id: 'demo', branch_id: null, name: '3 Months Pro', duration_value: 3, duration_unit: 'months', original_price: 5500, selling_price: 4800, status: 'active' },
-  { id: 'p3', organization_id: 'demo', branch_id: null, name: '12 Months Annual', duration_value: 12, duration_unit: 'months', original_price: 18000, selling_price: 15000, status: 'active' },
-]
-
-const DEMO_OFFERS: Offer[] = [
-  { id: 'o1', organization_id: 'demo', branch_id: null, name: 'New Year 20% Off', offer_type: 'percentage_discount', discount_percentage: 20, discount_amount: 0, bonus_days: 0, bonus_months: 0, start_date: '2026-01-01', end_date: '2027-01-31', usage_count: 12, is_approved: true, status: 'active' },
-  { id: 'o2', organization_id: 'demo', branch_id: null, name: '+15 Bonus Days', offer_type: 'bonus_duration', discount_percentage: 0, discount_amount: 0, bonus_days: 15, bonus_months: 0, start_date: '2026-01-01', end_date: '2027-01-31', usage_count: 8, is_approved: true, status: 'active' },
-  { id: 'o3', organization_id: 'demo', branch_id: null, name: 'Buy 1 Get 1 Free', offer_type: 'buy_one_get_one', discount_percentage: 0, discount_amount: 0, bonus_days: 0, bonus_months: 0, start_date: '2026-01-01', end_date: '2027-01-31', usage_count: 3, is_approved: true, status: 'active' },
-]
-
-const DEMO_MEMBERS: Member[] = [
-  { id: '1', organization_id: 'demo', branch_id: 'demo-branch-1', member_code: 'GYM-1001', full_name: 'Aarav Sharma', dob: '1995-04-12', mobile: '9876543210', joining_date: '2026-10-01', status: 'active', created_at: '' },
-  { id: '2', organization_id: 'demo', branch_id: 'demo-branch-1', member_code: 'GYM-1002', full_name: 'Priya Nair', dob: '1998-08-22', mobile: '9876501234', joining_date: '2026-11-15', status: 'active', created_at: '' },
-  { id: '3', organization_id: 'demo', branch_id: 'demo-branch-1', member_code: 'GYM-1003', full_name: 'Rohan Verma', dob: '1992-01-30', mobile: '9811122233', joining_date: '2026-06-01', status: 'expired', created_at: '' },
-]
-
 export function MembershipsPage() {
-  const { profile, isDemoMode } = useAuth()
+  const { profile, organization, activeBranchFilterIds, isDemoMode } = useAuth()
+  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
   const [searchParams] = useSearchParams()
   const preselectedMemberId = searchParams.get('memberId')
 
@@ -57,21 +46,35 @@ export function MembershipsPage() {
   useEffect(() => {
     const load = async () => {
       if (isDemoMode) {
-        setMembers(DEMO_MEMBERS)
-        setPlans(DEMO_PLANS)
-        setOffers(DEMO_OFFERS)
-        setSelectedPlanId(DEMO_PLANS[1].id)
+        const mems = demoStore.getMembers(orgId, activeBranchFilterIds)
+        const plns = demoStore.getPlans(orgId, activeBranchFilterIds)
+        setMembers(mems)
+        setPlans(plns)
+        setOffers(demoStore.getOffers(orgId, activeBranchFilterIds))
+        setMemberships(demoStore.getMemberships(orgId, activeBranchFilterIds))
+        if (plns.length > 0) setSelectedPlanId(plns[1]?.id || plns[0].id)
         if (preselectedMemberId) {
-          const found = DEMO_MEMBERS.find((m) => m.id === preselectedMemberId)
+          const found = mems.find((m) => m.id === preselectedMemberId)
           if (found) setSelectedMember(found)
         }
         return
       }
+      let mshipQuery = supabase
+        .from('memberships')
+        .select('*, member:members(member_code, full_name, mobile), plan:membership_plans(name)')
+        .eq('organization_id', orgId)
+        .order('created_at', { ascending: false })
+      if (activeBranchFilterIds && activeBranchFilterIds.length > 0) {
+        mshipQuery =
+          activeBranchFilterIds.length === 1
+            ? mshipQuery.eq('branch_id', activeBranchFilterIds[0])
+            : mshipQuery.in('branch_id', activeBranchFilterIds)
+      }
       const [mems, plns, offs, mships] = await Promise.all([
-        memberService.list(),
-        packageService.list(),
-        offerService.list(),
-        supabase.from('memberships').select('*, member:members(member_code, full_name, mobile), plan:membership_plans(name)').order('created_at', { ascending: false }),
+        memberService.list(orgId, activeBranchFilterIds),
+        packageService.list(orgId),
+        offerService.list(orgId),
+        mshipQuery,
       ])
       setMembers(mems)
       setPlans(plns.filter((p) => p.status === 'active'))
@@ -84,7 +87,12 @@ export function MembershipsPage() {
       }
     }
     load()
-  }, [isDemoMode, preselectedMemberId])
+    if (!isDemoMode) return
+    return demoStore.subscribe(() => {
+      setMembers(demoStore.getMembers(orgId, activeBranchFilterIds))
+      setMemberships(demoStore.getMemberships(orgId, activeBranchFilterIds))
+    })
+  }, [activeBranchFilterIds, isDemoMode, orgId, preselectedMemberId])
 
   const plan = plans.find((p) => p.id === selectedPlanId) || plans[0]
   const offer = offers.find((o) => o.id === selectedOfferId) || null
@@ -107,13 +115,7 @@ export function MembershipsPage() {
     : 'Pending'
 
   const matchingMembers = memberSearch.trim()
-    ? members.filter(
-        (m) =>
-          m.full_name.toLowerCase().includes(memberSearch.toLowerCase()) ||
-          m.member_code.toLowerCase().includes(memberSearch.toLowerCase()) ||
-          m.mobile.includes(memberSearch) ||
-          (m.dob || '').includes(memberSearch)
-      )
+    ? searchMembers(members, memberSearch)
     : []
 
   const handleActivate = async () => {
@@ -129,9 +131,14 @@ export function MembershipsPage() {
     }
 
     if (isDemoMode) {
+      const mshipId = crypto.randomUUID()
+      const bal = calculateMembershipBalances({
+        final_price: calculation.finalPrice,
+        paid_amount: amountPaid,
+      })
       const newMembership: Membership = {
-        id: crypto.randomUUID(),
-        organization_id: 'demo',
+        id: mshipId,
+        organization_id: selectedMember.organization_id || orgId,
         branch_id: selectedMember.branch_id,
         member_id: selectedMember.id,
         plan_id: plan.id,
@@ -142,20 +149,44 @@ export function MembershipsPage() {
         discount_amount: calculation.discountAmount,
         final_price: calculation.finalPrice,
         paid_amount: amountPaid,
+        outstanding_balance: bal.outstandingBalance,
+        payment_status: bal.paymentStatus,
         status: 'active',
         member: selectedMember,
         plan,
       }
-      setMemberships((prev) => [newMembership, ...prev])
-      setActivatedMessage(`Membership activated for ${selectedMember.full_name} until ${calculation.expiryDate}.`)
+      let initialPayment: Payment | undefined
       if (amountPaid > 0) {
+        const txCode = generateReceiptNumber()
+        initialPayment = {
+          id: crypto.randomUUID(),
+          organization_id: selectedMember.organization_id || orgId,
+          branch_id: selectedMember.branch_id,
+          member_id: selectedMember.id,
+          membership_id: mshipId,
+          transaction_code: txCode,
+          amount: amountPaid,
+          payment_method: paymentMethod,
+          payment_type: amountPaid >= calculation.finalPrice ? 'full' : 'partial',
+          payment_date: new Date().toISOString(),
+          previous_paid_amount: 0,
+          remaining_balance: Math.max(0, calculation.finalPrice - amountPaid),
+          collected_by: profile?.id || 'demo-user-id',
+          collected_by_name: profile?.full_name || 'Demo Staff',
+          status: 'completed',
+          member: selectedMember,
+          membership: newMembership,
+        }
         setReceiptData({
-          code: `RCP-${Date.now().toString().slice(-6)}`,
+          code: txCode,
           member: selectedMember.full_name,
           amount: amountPaid,
           method: paymentMethod,
         })
       }
+      demoStore.addMembership(newMembership, initialPayment)
+      setMemberships(demoStore.getMemberships(orgId, activeBranchFilterIds))
+      setActivatedMessage(`Membership activated for ${selectedMember.full_name} until ${calculation.expiryDate}.`)
       return
     }
 
@@ -163,7 +194,7 @@ export function MembershipsPage() {
       const { data: mship, error: mErr } = await supabase
         .from('memberships')
         .insert({
-          organization_id: profile?.organization_id,
+          organization_id: orgId,
           branch_id: selectedMember.branch_id,
           member_id: selectedMember.id,
           plan_id: plan.id,
@@ -183,9 +214,9 @@ export function MembershipsPage() {
       if (mErr) throw mErr
 
       if (amountPaid > 0) {
-        const txCode = `RCP-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${mship.id.slice(0, 6).toUpperCase()}`
+        const txCode = generateReceiptNumber()
         const { error: pErr } = await supabase.from('payments').insert({
-          organization_id: profile?.organization_id,
+          organization_id: orgId,
           branch_id: selectedMember.branch_id,
           member_id: selectedMember.id,
           membership_id: mship.id,
@@ -193,7 +224,11 @@ export function MembershipsPage() {
           amount: amountPaid,
           payment_method: paymentMethod,
           payment_type: amountPaid >= calculation.finalPrice ? 'full' : 'partial',
+          previous_paid_amount: 0,
+          remaining_balance: Math.max(0, calculation.finalPrice - amountPaid),
           collected_by: profile?.id,
+          collected_by_name: profile?.full_name,
+          status: 'completed',
         })
         if (pErr) throw pErr
         setReceiptData({ code: txCode, member: selectedMember.full_name, amount: amountPaid, method: paymentMethod })

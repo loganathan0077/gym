@@ -1,8 +1,10 @@
 import { differenceInYears, parseISO } from 'date-fns'
+import type { Organization } from '@/types/database'
 import { Dumbbell, Printer, X } from 'lucide-react'
 
 interface PrintableJoiningFormProps {
   member: any
+  organization?: Organization | null
   branch?: any
   membership?: any
   payment?: any
@@ -28,6 +30,7 @@ function calcAge(dob?: string) {
 
 export function PrintableJoiningForm({
   member,
+  organization,
   branch,
   membership,
   payment,
@@ -35,6 +38,7 @@ export function PrintableJoiningForm({
   canViewPayments,
   onClose,
 }: PrintableJoiningFormProps) {
+  const gymName = organization?.name || 'Gym Organization'
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto">
       <div className="w-full max-w-4xl rounded-xl border border-border bg-white text-black shadow-xl max-h-[92vh] overflow-y-auto">
@@ -65,14 +69,23 @@ export function PrintableJoiningForm({
           {/* Header: Gym Information */}
           <div className="flex items-start justify-between border-b-2 border-black pb-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-lg border-2 border-black">
-                <Dumbbell className="h-6 w-6 text-black" />
-              </div>
+              {organization?.logo_url ? (
+                <img
+                  src={organization.logo_url}
+                  alt={gymName}
+                  className="h-11 w-11 rounded-lg border border-gray-400 object-contain p-0.5"
+                />
+              ) : (
+                <div className="flex h-11 w-11 items-center justify-center rounded-lg border-2 border-black">
+                  <Dumbbell className="h-6 w-6 text-black" />
+                </div>
+              )}
               <div>
-                <h1 className="text-xl font-bold uppercase tracking-wide">GymFlow Pro</h1>
+                <h1 className="text-xl font-bold uppercase tracking-wide">{gymName}</h1>
                 <p className="text-xs text-gray-700">{branch?.name || 'Main Branch'}</p>
                 <p className="text-[11px] text-gray-600">
-                  {branch?.address || 'Branch Address'} {branch?.contact_number ? `• ${branch.contact_number}` : ''}
+                  {branch?.address || organization?.address || 'Branch Address'}{' '}
+                  {branch?.contact_number ? `• ${branch.contact_number}` : organization?.phone ? `• ${organization.phone}` : ''}
                 </p>
               </div>
             </div>

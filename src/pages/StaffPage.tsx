@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useAuth } from '@/contexts/AuthContext'
+import { demoStore } from '@/lib/demoStore'
 import { supabase } from '@/lib/supabase'
 import { UserCog, Plus, X } from 'lucide-react'
 
@@ -18,7 +19,8 @@ const staffSchema = z.object({
 type StaffForm = z.infer<typeof staffSchema>
 
 export function StaffPage() {
-  const { profile, isDemoMode } = useAuth()
+  const { profile, organization, activeBranchFilterIds, activeBranchForCreate, branches, isDemoMode } = useAuth()
+  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
   const [staff, setStaff] = useState<any[]>([])
   const [modalOpen, setModalOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -29,28 +31,35 @@ export function StaffPage() {
 
   useEffect(() => {
     if (isDemoMode) {
-      setStaff([
-        { id: 's1', staff_code: 'EMP-01', full_name: 'Neha Kapoor', mobile: '9811223344', designation: 'Front Desk Receptionist', joining_date: '2026-01-15', employment_status: 'active' },
-      ])
-      return
+      setStaff(demoStore.getStaff(orgId, activeBranchFilterIds))
+      return demoStore.subscribe(() => setStaff(demoStore.getStaff(orgId, activeBranchFilterIds)))
     }
-    supabase.from('staff').select('*').order('created_at', { ascending: false }).then(({ data, error }) => {
+    let query = supabase.from('staff').select('*').eq('organization_id', orgId).order('created_at', { ascending: false })
+    if (activeBranchFilterIds && activeBranchFilterIds.length > 0) {
+      query = activeBranchFilterIds.length === 1 ? query.eq('branch_id', activeBranchFilterIds[0]) : query.in('branch_id', activeBranchFilterIds)
+    }
+    query.then(({ data, error }) => {
       if (error) setError(error.message)
       else setStaff(data || [])
     })
-  }, [isDemoMode])
+  }, [activeBranchFilterIds, isDemoMode, orgId])
 
   const onSubmit = async (values: StaffForm) => {
     setError(null)
+    const branchId = activeBranchForCreate || branches[0]?.id || profile?.default_branch_id
+    if (!branchId) {
+      setError('No active branch available')
+      return
+    }
     if (isDemoMode) {
-      setStaff((prev) => [{ id: crypto.randomUUID(), ...values }, ...prev])
+      demoStore.addStaff({ organization_id: orgId, branch_id: branchId, ...values })
       setModalOpen(false)
       reset()
       return
     }
     const { data, error } = await supabase
       .from('staff')
-      .insert({ ...values, organization_id: profile?.organization_id, branch_id: profile?.default_branch_id })
+      .insert({ ...values, organization_id: orgId, branch_id: branchId })
       .select()
       .single()
     if (error) { setError(error.message); return }

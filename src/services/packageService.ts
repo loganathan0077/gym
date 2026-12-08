@@ -2,11 +2,13 @@ import { supabase } from '@/lib/supabase'
 import type { MembershipPlan } from '@/types/database'
 
 export const packageService = {
-  async list() {
-    const { data, error } = await supabase
+  async list(organizationId?: string) {
+    let query = supabase
       .from('membership_plans')
       .select('*')
       .order('selling_price', { ascending: true })
+    if (organizationId) query = query.eq('organization_id', organizationId)
+    const { data, error } = await query
     if (error) throw error
     return (data || []) as MembershipPlan[]
   },

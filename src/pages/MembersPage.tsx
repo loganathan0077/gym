@@ -4,8 +4,10 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useAuth } from '@/contexts/AuthContext'
+import { demoStore } from '@/lib/demoStore'
 import { supabase } from '@/lib/supabase'
 import { memberService } from '@/services/memberService'
+import { maskAadhaar } from '@/lib/payment-utils'
 import type { Member, Membership } from '@/types/database'
 import { Plus, Search, IdCard, X, Eye, CreditCard, Edit2, Printer } from 'lucide-react'
 import { differenceInYears, parseISO } from 'date-fns'
@@ -62,35 +64,21 @@ const memberSchema = z.object({
 
 type MemberFormValues = z.infer<typeof memberSchema>
 
-const INITIAL_DEMO_MEMBERS: any[] = [
-  {
-    id: '1',
-    organization_id: 'demo-org',
-    branch_id: 'demo-branch-1',
-    member_code: 'GYM-1001',
-    full_name: 'Aarav Sharma',
-    gender: 'male',
-    dob: '1995-04-12',
-    mobile: '9876543210',
-    email: 'aarav@example.com',
-    emergency_contact: '9876543219',
-    blood_group: 'O+',
-    fitness_goals: ['Muscle Building', 'Strength Training'],
-    joining_date: '2026-10-01',
-    status: 'active',
-    created_at: '2026-10-01T08:00:00Z',
-  },
-]
-
-function maskAadhaar(val?: string) {
-  if (!val || val.length < 4) return '—'
-  return `XXXX-XXXX-${val.slice(-4)}`
-}
-
 export function MembersPage() {
-  const { profile, hasPermission, hasRole, isDemoMode } = useAuth()
+  const {
+    profile,
+    organization,
+    branches,
+    activeBranchFilterIds,
+    activeBranchForCreate,
+    hasPermission,
+    hasRole,
+    isDemoMode,
+  } = useAuth()
   const navigate = useNavigate()
+  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
   const [members, setMembers] = useState<any[]>([])
+  const [selectedBranchForMember, setSelectedBranchForMember] = useState<string>('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
@@ -103,7 +91,14 @@ export function MembersPage() {
   const [printData, setPrintData] = useState<{ member: any; branch?: any; membership?: any; payment?: any } | null>(null)
   const [submitMode, setSubmitMode] = useState<'save' | 'save_and_membership'>('save')
 
-  const canViewSensitive = hasRole(['super_admin', 'admin', 'trainer'])
+  const canViewSensitive = hasRole([
+    'platform_super_admin',
+    'super_admin',
+    'organization_owner',
+    'organization_admin',
+    'admin',
+    'trainer',
+  ])
 
   const {
     register,
@@ -143,9 +138,10 @@ export function MembersPage() {
     setError(null)
     try {
       if (isDemoMode) {
-        setMembers(INITIAL_DEMO_MEMBERS)
+        const trainerProfileId = profile?.role?.slug === 'trainer' ? profile.id : null
+        setMembers(demoStore.getMembers(orgId, activeBranchFilterIds, trainerProfileId))
       } else {
-        setMembers(await memberService.list())
+        setMembers(await memberService.list(orgId, activeBranchFilterIds))
       }
     } catch (err: any) {
       setError(err.message || 'Failed to load members')
@@ -156,10 +152,16 @@ export function MembersPage() {
 
   useEffect(() => {
     loadMembers()
-  }, [isDemoMode])
+    if (!isDemoMode) return
+    const trainerProfileId = profile?.role?.slug === 'trainer' ? profile.id : null
+    return demoStore.subscribe(() => {
+      setMembers(demoStore.getMembers(orgId, activeBranchFilterIds, trainerProfileId))
+    })
+  }, [isDemoMode, orgId, activeBranchFilterIds, profile?.id, profile?.role?.slug])
 
   const openCreate = () => {
     setEditingMember(null)
+    setSelectedBranchForMember(activeBranchForCreate || branches[0]?.id || '')
     reset({
       full_name: '',
       mobile: '',
@@ -224,7 +226,10 @@ export function MembersPage() {
 
   const openPrintForm = async (member: any) => {
     if (isDemoMode) {
-      setPrintData({ member })
+      const br = demoStore.getBranches(orgId).find((b) => b.id === member.branch_id)
+      const ms = demoStore.getMemberships(orgId).find((m) => m.member_id === member.id)
+      const pay = demoStore.getPayments(orgId).find((p) => p.member_id === member.id)
+      setPrintData({ member, branch: br, membership: ms, payment: pay })
       return
     }
     const [{ data: freshMember }, { data: branch }, { data: mship }, { data: pay }] = await Promise.all([
@@ -246,7 +251,7 @@ export function MembersPage() {
   const openProfile = async (member: any) => {
     setProfileMember(member)
     if (isDemoMode) {
-      setMemberHistory([])
+      setMemberHistory(demoStore.getMemberships().filter((mh) => mh.member_id === member.id))
       return
     }
     const { data } = await supabase
@@ -290,24 +295,33 @@ export function MembersPage() {
       notes: data.notes || null,
     }
 
+    const targetBranchId = editingMember
+      ? editingMember.branch_id
+      : selectedBranchForMember || activeBranchForCreate || branches[0]?.id
+
+    if (!targetBranchId) {
+      setError('No active branch available for this member.')
+      return
+    }
+
     if (isDemoMode) {
       if (editingMember) {
-        setMembers((prev) => prev.map((m) => (m.id === editingMember.id ? { ...m, ...payload } : m)))
+        demoStore.updateMember(editingMember.id, payload as any)
         setShowModal(false)
         return
       }
-      const nextCode = `GYM-${1001 + members.length}`
+      const nextCode = `GYM-${1001 + demoStore.getMembers(orgId).length}`
       const newMember = {
         id: crypto.randomUUID(),
-        organization_id: 'demo-org',
-        branch_id: 'demo-branch-1',
+        organization_id: orgId,
+        branch_id: targetBranchId,
         member_code: nextCode,
         ...payload,
         joining_date: today,
         status: 'active',
         created_at: new Date().toISOString(),
       }
-      setMembers((prev) => [newMember, ...prev])
+      demoStore.addMember(newMember as any)
       setShowModal(false)
       if (submitMode === 'save_and_membership') navigate(`/memberships?memberId=${newMember.id}`)
       return
@@ -326,8 +340,8 @@ export function MembersPage() {
       const { data: created, error: insertErr } = await supabase
         .from('members')
         .insert({
-          organization_id: profile?.organization_id,
-          branch_id: profile?.default_branch_id,
+          organization_id: orgId,
+          branch_id: targetBranchId,
           member_code: nextCode,
           ...payload,
           joining_date: today,
@@ -620,7 +634,22 @@ export function MembersPage() {
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 rounded-lg bg-muted/40 p-3">
                   <div><span className="block font-medium text-foreground">Member ID</span>{editingMember ? editingMember.member_code : 'Auto-generated'}</div>
                   <div><span className="block font-medium text-foreground">Reg. Date</span>{editingMember ? editingMember.joining_date : new Date().toISOString().split('T')[0]}</div>
-                  <div><span className="block font-medium text-foreground">Branch</span>{profile?.default_branch_id || 'Main Branch'}</div>
+                  <div>
+                    <span className="block font-medium text-foreground">Branch</span>
+                    {!editingMember && branches.length > 1 ? (
+                      <select
+                        value={selectedBranchForMember}
+                        onChange={(e) => setSelectedBranchForMember(e.target.value)}
+                        className="mt-0.5 w-full rounded border border-input bg-background px-1.5 py-0.5 text-xs text-foreground"
+                      >
+                        {branches.map((b) => (
+                          <option key={b.id} value={b.id}>{b.name}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      branches.find((b) => b.id === (editingMember?.branch_id || selectedBranchForMember))?.name || 'Main Branch'
+                    )}
+                  </div>
                   <div><span className="block font-medium text-foreground">Registered By</span>{profile?.full_name}</div>
                 </div>
               </div>
@@ -689,6 +718,7 @@ export function MembersPage() {
       {printData && (
         <PrintableJoiningForm
           member={printData.member}
+          organization={organization}
           branch={printData.branch}
           membership={printData.membership}
           payment={printData.payment}
@@ -707,7 +737,16 @@ export function MembersPage() {
               <button onClick={() => setSelectedIdCard(null)} className="rounded p-1 hover:bg-accent"><X className="h-5 w-5" /></button>
             </div>
             <div className="rounded-xl bg-gradient-to-br from-primary to-blue-700 p-5 text-white shadow-md">
-              <p className="text-xs uppercase tracking-wider opacity-80">GymFlow Pro</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs uppercase tracking-wider opacity-85">{organization?.name || 'Gym Organization'}</p>
+                {organization?.logo_url && (
+                  <img
+                    src={organization.logo_url}
+                    alt={organization.name}
+                    className="h-7 w-7 rounded bg-white/95 object-contain p-0.5"
+                  />
+                )}
+              </div>
               <p className="mt-3 text-xl font-bold">{selectedIdCard.full_name}</p>
               <p className="font-mono text-sm opacity-90">{selectedIdCard.member_code}</p>
               <div className="mt-4 flex justify-between border-t border-white/20 pt-3 text-xs">
