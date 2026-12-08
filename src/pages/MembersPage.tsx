@@ -7,8 +7,9 @@ import { useAuth } from '@/contexts/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { memberService } from '@/services/memberService'
 import type { Member, Membership } from '@/types/database'
-import { Plus, Search, IdCard, X, Eye, CreditCard, Edit2 } from 'lucide-react'
+import { Plus, Search, IdCard, X, Eye, CreditCard, Edit2, Printer } from 'lucide-react'
 import { differenceInYears, parseISO } from 'date-fns'
+import { PrintableJoiningForm } from '@/components/PrintableJoiningForm'
 
 const MEDICAL_CONDITIONS = [
   'Diabetes',
@@ -99,6 +100,7 @@ export function MembersPage() {
   const [selectedIdCard, setSelectedIdCard] = useState<Member | null>(null)
   const [profileMember, setProfileMember] = useState<any | null>(null)
   const [memberHistory, setMemberHistory] = useState<Membership[]>([])
+  const [printData, setPrintData] = useState<{ member: any; branch?: any; membership?: any; payment?: any } | null>(null)
   const [submitMode, setSubmitMode] = useState<'save' | 'save_and_membership'>('save')
 
   const canViewSensitive = hasRole(['super_admin', 'admin', 'trainer'])
@@ -218,6 +220,27 @@ export function MembersPage() {
     } else {
       setValue(field, [...current, value], { shouldValidate: true })
     }
+  }
+
+  const openPrintForm = async (member: any) => {
+    if (isDemoMode) {
+      setPrintData({ member })
+      return
+    }
+    const [{ data: freshMember }, { data: branch }, { data: mship }, { data: pay }] = await Promise.all([
+      supabase.from('members').select('*').eq('id', member.id).single(),
+      supabase.from('branches').select('*').eq('id', member.branch_id).maybeSingle(),
+      supabase.from('memberships').select('*, plan:membership_plans(name)').eq('member_id', member.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      hasPermission('payments', 'view')
+        ? supabase.from('payments').select('*').eq('member_id', member.id).order('payment_date', { ascending: false }).limit(1).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ])
+    setPrintData({
+      member: freshMember || member,
+      branch: branch || undefined,
+      membership: mship || undefined,
+      payment: pay || undefined,
+    })
   }
 
   const openProfile = async (member: any) => {
@@ -419,6 +442,9 @@ export function MembersPage() {
                   </button>
                   <button onClick={() => setSelectedIdCard(member)} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs hover:bg-accent">
                     <IdCard className="h-3.5 w-3.5" /> ID
+                  </button>
+                  <button onClick={() => openPrintForm(member)} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs hover:bg-accent">
+                    <Printer className="h-3.5 w-3.5" /> Print Form
                   </button>
                 </td>
               </tr>
@@ -657,6 +683,19 @@ export function MembersPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Printable Joining Form Modal */}
+      {printData && (
+        <PrintableJoiningForm
+          member={printData.member}
+          branch={printData.branch}
+          membership={printData.membership}
+          payment={printData.payment}
+          canViewSensitive={canViewSensitive}
+          canViewPayments={hasPermission('payments', 'view')}
+          onClose={() => setPrintData(null)}
+        />
       )}
 
       {/* ID Card Modal */}

@@ -65,3 +65,33 @@ body {
   color: hsl(var(--foreground));
   font-family: Inter, system-ui, -apple-system, sans-serif;
 }
+
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-joining-form,
+  .print-joining-form * {
+    visibility: visible;
+  }
+  .print-joining-form {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

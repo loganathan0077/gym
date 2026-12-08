@@ -1,5 +1,5 @@
-import React, { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import React, { useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import type { RoleSlug } from '@/types/database'
 import {
@@ -25,6 +25,8 @@ import {
   X,
   Sun,
   Moon,
+  ChevronDown,
+  FileText,
 } from 'lucide-react'
 
 interface NavItem {
@@ -36,26 +38,31 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', to: '/', icon: LayoutDashboard, module: 'dashboard' },
-  { label: 'Branches', to: '/branches', icon: Building2, module: 'branches' },
   { label: 'Members', to: '/members', icon: Users, module: 'members' },
   { label: 'Memberships', to: '/memberships', icon: CreditCard, module: 'memberships' },
-  { label: 'Packages', to: '/packages', icon: Package, module: 'packages' },
-  { label: 'Offers', to: '/offers', icon: Tag, module: 'offers' },
   { label: 'Attendance', to: '/attendance', icon: CalendarCheck, module: 'attendance' },
   { label: 'Payments', to: '/payments', icon: Receipt, module: 'payments' },
   { label: 'Renewals', to: '/renewals', icon: RefreshCw, module: 'memberships' },
   { label: 'Enquiries', to: '/enquiries', icon: MessageSquare, module: 'enquiries' },
   { label: 'Trainers', to: '/trainers', icon: Dumbbell, module: 'members' },
-  { label: 'Staff', to: '/staff', icon: UserCog, module: 'staff' },
-  { label: 'User Accounts', to: '/users', icon: ShieldCheck, module: 'user_accounts' },
   { label: 'Expenses', to: '/expenses', icon: Wallet, module: 'expenses' },
   { label: 'Reports & Analytics', to: '/reports', icon: BarChart3, module: 'revenue_reports' },
   { label: 'Notifications', to: '/notifications', icon: Bell },
-  { label: 'Settings', to: '/settings', icon: Settings, module: 'settings' },
+]
+
+const SETTINGS_SUBMENU: NavItem[] = [
+  { label: 'Branches', to: '/branches', icon: Building2, module: 'branches' },
+  { label: 'Packages', to: '/packages', icon: Package, module: 'packages' },
+  { label: 'Offers', to: '/offers', icon: Tag, module: 'offers' },
+  { label: 'Staff Management', to: '/staff', icon: UserCog, module: 'staff' },
+  { label: 'User Accounts & RBAC', to: '/users', icon: ShieldCheck, module: 'user_accounts' },
+  { label: 'Organization Settings', to: '/settings', icon: Settings, module: 'settings' },
+  { label: 'Audit Logs', to: '/settings?tab=audit', icon: FileText, module: 'settings' },
 ]
 
 export function AppLayout() {
   const { profile, hasPermission, signOut, isDemoMode, switchDemoRole } = useAuth()
+  const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [darkMode, setDarkMode] = useState(false)
 
@@ -68,6 +75,15 @@ export function AppLayout() {
   }
 
   const visibleNav = NAV_ITEMS.filter((item) => !item.module || hasPermission(item.module, 'view'))
+  const visibleSettings = SETTINGS_SUBMENU.filter((item) => !item.module || hasPermission(item.module, 'view'))
+  const isSettingsRouteActive = visibleSettings.some((item) => location.pathname === item.to.split('?')[0])
+  const [settingsOpen, setSettingsOpen] = useState(isSettingsRouteActive)
+
+  useEffect(() => {
+    if (isSettingsRouteActive) {
+      setSettingsOpen(true)
+    }
+  }, [isSettingsRouteActive])
 
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground">
@@ -120,6 +136,61 @@ export function AppLayout() {
               </NavLink>
             )
           })}
+
+          {visibleSettings.length > 0 && (
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => setSettingsOpen((prev) => !prev)}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  isSettingsRouteActive
+                    ? 'bg-accent text-accent-foreground'
+                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <Settings className="h-4 w-4 shrink-0" />
+                  <span>Settings</span>
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+                    settingsOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {settingsOpen && (
+                <div className="mt-1 space-y-1 pl-4">
+                  {visibleSettings.map((item) => {
+                    const Icon = item.icon
+                    const isAuditItem = item.to.includes('tab=audit')
+                    return (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        onClick={() => setSidebarOpen(false)}
+                        className={({ isActive }) => {
+                          const active = isAuditItem
+                            ? location.pathname === '/settings' && location.search.includes('tab=audit')
+                            : item.to === '/settings'
+                            ? location.pathname === '/settings' && !location.search.includes('tab=audit')
+                            : isActive
+                          return `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                            active
+                              ? 'bg-primary text-primary-foreground'
+                              : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                          }`
+                        }}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span>{item.label}</span>
+                      </NavLink>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </nav>
 
         <div className="border-t border-border p-3">
