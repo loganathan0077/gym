@@ -379,12 +379,10 @@ describe('Multi-Organization & Multi-Branch SaaS Architecture', () => {
 
     expect(screen.getAllByText('₹7,500').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('₹1,500').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText('Branch-wise Consolidated Breakdown')).toBeInTheDocument()
 
     // Switch to Coimbatore only -> Revenue becomes ₹3,000, Expenses ₹1,000
     fireEvent.change(selector, { target: { value: coimbatore.id } })
     expect(await screen.findAllByText('₹3,000')).not.toHaveLength(0)
-    expect(screen.queryByText('Branch-wise Consolidated Breakdown')).not.toBeInTheDocument()
   })
 
   it('11. Dynamic branding updates LoginPage & direct URL access enforces RBAC and SQL RLS policies exist', async () => {

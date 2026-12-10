@@ -78,11 +78,14 @@ body {
   .print-joining-form,
   .print-joining-form *,
   .print-receipt,
-  .print-receipt * {
+  .print-receipt *,
+  .print-analytics,
+  .print-analytics * {
     visibility: visible;
   }
   .print-joining-form,
-  .print-receipt {
+  .print-receipt,
+  .print-analytics {
     position: absolute;
     left: 0;
     top: 0;
