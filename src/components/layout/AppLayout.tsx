@@ -29,6 +29,8 @@ import {
   ChevronDown,
   FileText,
   Lock,
+  QrCode,
+  ClipboardList,
 } from 'lucide-react'
 
 interface NavItem {
@@ -41,6 +43,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', to: '/', icon: LayoutDashboard, module: 'dashboard' },
   { label: 'Members', to: '/members', icon: Users, module: 'members' },
+  { label: 'Public Registrations', to: '/public-registrations', icon: ClipboardList, module: 'members' },
   { label: 'Memberships', to: '/memberships', icon: CreditCard, module: 'memberships' },
   { label: 'Attendance', to: '/attendance', icon: CalendarCheck, module: 'attendance' },
   { label: 'Payments', to: '/payments', icon: Receipt, module: 'payments' },
@@ -55,6 +58,7 @@ const NAV_ITEMS: NavItem[] = [
 const SETTINGS_SUBMENU: NavItem[] = [
   { label: 'Organization Settings', to: '/settings', icon: Settings, module: 'settings' },
   { label: 'Branch Management', to: '/settings?tab=branches', icon: Building2, module: 'branches' },
+  { label: 'QR Code Management', to: '/settings?tab=qr', icon: QrCode, module: 'branches' },
   { label: 'Packages', to: '/packages', icon: Package, module: 'packages' },
   { label: 'Offers', to: '/offers', icon: Tag, module: 'offers' },
   { label: 'Staff Management', to: '/staff', icon: UserCog, module: 'staff' },
@@ -347,7 +351,7 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:p-6">
           <Outlet />
         </main>
       </div>

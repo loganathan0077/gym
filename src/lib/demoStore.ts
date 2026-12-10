@@ -8,6 +8,7 @@ import {
   validateMixedAllocations,
 } from '@/lib/payment-utils'
 import { generateBranchCode } from '@/services/branchService'
+import { calculateMembershipDetails } from '@/lib/membership-utils'
 import type {
   AllocationMethod,
   AuditLog,
@@ -24,6 +25,7 @@ import type {
   PaymentAllocation,
   PaymentMethod,
   PaymentRefund,
+  PublicRegistration,
   Role,
   RoleSlug,
   UserProfile,
@@ -176,6 +178,7 @@ interface DemoState {
   attendance: DemoAttendanceRecord[]
   expenses: Expense[]
   enquiries: Enquiry[]
+  publicRegistrations: PublicRegistration[]
   refunds: PaymentRefund[]
   auditLogs: AuditLog[]
   usedIdempotencyKeys: Set<string>
@@ -232,6 +235,8 @@ function createInitialState(): DemoState {
       organization_id: 'demo-org-id',
       name: 'Main Downtown Branch',
       code: 'MAIN-01',
+      slug: 'main-downtown-branch',
+      public_registration_enabled: true,
       address: '123 MG Road, Bengaluru, Karnataka 560001',
       city: 'Bengaluru',
       state: 'Karnataka',
@@ -704,6 +709,7 @@ function createInitialState(): DemoState {
     attendance,
     expenses,
     enquiries,
+    publicRegistrations: [],
     refunds: [],
     auditLogs,
     usedIdempotencyKeys: new Set<string>(),
@@ -878,6 +884,8 @@ export const demoStore = {
       organization_id: orgId,
       name: branchName,
       code: generateBranchCode(branchName, []),
+      slug: branchName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''),
+      public_registration_enabled: true,
       address: params.address,
       city: params.city,
       state: params.state,
@@ -987,6 +995,10 @@ export const demoStore = {
       ...payload,
       id: makeId('br'),
       code,
+      slug:
+        payload.slug ||
+        payload.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''),
+      public_registration_enabled: payload.public_registration_enabled ?? true,
     }
     state.branches = [created, ...state.branches]
     state.auditLogs = [
@@ -1668,5 +1680,252 @@ export const demoStore = {
     state.auditLogs = [log, ...state.auditLogs]
     emit()
     return log
+  },
+
+  // Public QR Registrations
+  getPublicRegistrationContext(orgSlug: string, branchSlug: string) {
+    const org = state.organizations.find(
+      (o) => o.slug.toLowerCase() === orgSlug.trim().toLowerCase() && o.status === 'active'
+    )
+    if (!org) throw new Error('Organization not found')
+    const branch = state.branches.find(
+      (b) =>
+        b.organization_id === org.id &&
+        b.status === 'active' &&
+        ((b.slug || '').toLowerCase() === branchSlug.trim().toLowerCase() ||
+          b.code.toLowerCase() === branchSlug.trim().toLowerCase() ||
+          b.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') === branchSlug.trim().toLowerCase())
+    )
+    if (!branch) throw new Error('Branch not found or inactive')
+    const settings = this.getOrganizationSettings(org.id)
+    const plans = state.plans.filter(
+      (p) => p.organization_id === org.id && p.status === 'active' && (!p.branch_id || p.branch_id === branch.id)
+    )
+    return {
+      organization: {
+        id: org.id,
+        name: org.name,
+        slug: org.slug,
+        logo_url: org.logo_url,
+        phone: org.phone,
+        email: org.email,
+        address: org.address,
+        branding_primary_color: settings.branding_primary_color,
+      },
+      branch: {
+        id: branch.id,
+        name: branch.name,
+        slug: branch.slug || branch.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        code: branch.code,
+        address: branch.address,
+        contact_number: branch.contact_number,
+        public_registration_enabled: branch.public_registration_enabled ?? true,
+      },
+      plans,
+    }
+  },
+
+  submitPublicRegistration(input: {
+    orgSlug: string
+    branchSlug: string
+    full_name: string
+    mobile: string
+    dob: string
+    gender: 'male' | 'female' | 'other'
+    plan_id: string
+    start_date: string
+    email?: string
+    emergency_contact?: string
+    address?: string
+    pin_code?: string
+    aadhaar_number?: string
+    blood_group?: string
+    current_weight?: number | null
+    height?: number | null
+    target_weight?: number | null
+    fitness_goals: string[]
+    medical_conditions: string[]
+    medical_notes?: string
+    allergies?: string
+    notes?: string
+    health_consent: boolean
+  }) {
+    const ctx = this.getPublicRegistrationContext(input.orgSlug, input.branchSlug)
+    if (!ctx.branch.public_registration_enabled) {
+      throw new Error('Public registration is currently disabled for this branch')
+    }
+    const normMobile = input.mobile.replace(/\D/g, '')
+    if (normMobile.length < 10) throw new Error('Valid 10-digit mobile number is required')
+    if (
+      state.publicRegistrations.some(
+        (r) =>
+          r.organization_id === ctx.organization.id &&
+          r.mobile.replace(/\D/g, '') === normMobile &&
+          r.status === 'pending'
+      )
+    ) {
+      throw new Error('A pending registration with this mobile number already exists')
+    }
+    const plan = ctx.plans.find((p) => p.id === input.plan_id)
+    if (!plan) throw new Error('Selected package is not available')
+
+    const calc = calculateMembershipDetails(input.start_date, plan)
+    const appCode = `APP-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${makeId('app').slice(0, 6).toUpperCase()}`
+    const created: PublicRegistration = {
+      id: makeId('preg'),
+      organization_id: ctx.organization.id,
+      branch_id: ctx.branch.id,
+      application_code: appCode,
+      full_name: input.full_name.trim(),
+      mobile: input.mobile.trim(),
+      dob: input.dob,
+      gender: input.gender,
+      email: input.email?.trim() || null,
+      emergency_contact: input.emergency_contact?.trim() || null,
+      address: input.address?.trim() || null,
+      pin_code: input.pin_code?.trim() || null,
+      aadhaar_number: input.aadhaar_number?.trim() || null,
+      blood_group: input.blood_group || null,
+      current_weight: input.current_weight ?? null,
+      height: input.height ?? null,
+      target_weight: input.target_weight ?? null,
+      fitness_goals: input.fitness_goals,
+      medical_conditions: input.medical_conditions,
+      medical_notes: input.health_consent ? input.medical_notes?.trim() || null : null,
+      allergies: input.health_consent ? input.allergies?.trim() || null : null,
+      notes: input.notes?.trim() || null,
+      health_consent: input.health_consent,
+      plan_id: plan.id,
+      plan_name: plan.name,
+      start_date: calc.startDate,
+      expiry_date: calc.expiryDate,
+      original_price: plan.original_price,
+      discount_amount: Math.max(0, roundCurrency(plan.original_price - plan.selling_price)),
+      final_price: plan.selling_price,
+      status: 'pending',
+      created_at: new Date().toISOString(),
+      plan,
+    }
+    state.publicRegistrations = [created, ...state.publicRegistrations]
+    emit()
+    return {
+      registration_id: created.id,
+      application_code: appCode,
+      organization_name: ctx.organization.name,
+      branch_name: ctx.branch.name,
+      contact_number: ctx.branch.contact_number || ctx.organization.phone || undefined,
+    }
+  },
+
+  getPublicRegistrations(orgId?: string, allowedBranchIds?: string[] | null): PublicRegistration[] {
+    return state.publicRegistrations
+      .filter((r) => matchesScope(r.organization_id, r.branch_id, orgId, allowedBranchIds))
+      .map((r) => ({
+        ...r,
+        branch: state.branches.find((b) => b.id === r.branch_id),
+        plan: state.plans.find((p) => p.id === r.plan_id) || r.plan,
+      }))
+  },
+
+  approvePublicRegistration(id: string, actorId = 'demo-user-id') {
+    const reg = state.publicRegistrations.find((r) => r.id === id)
+    if (!reg) throw new Error('Registration not found')
+
+    const normMobile = reg.mobile.replace(/\D/g, '')
+    let member = state.members.find(
+      (m) => m.organization_id === reg.organization_id && m.mobile.replace(/\D/g, '') === normMobile
+    )
+
+    if (!member) {
+      const orgMembers = state.members.filter((m) => m.organization_id === reg.organization_id)
+      const memberCode = `GYM-${1001 + orgMembers.length}`
+      member = {
+        id: makeId('mem'),
+        organization_id: reg.organization_id,
+        branch_id: reg.branch_id,
+        member_code: memberCode,
+        full_name: reg.full_name,
+        gender: reg.gender,
+        dob: reg.dob,
+        mobile: reg.mobile,
+        email: reg.email || undefined,
+        aadhaar_number: reg.aadhaar_number || null,
+        address: reg.address || undefined,
+        emergency_contact: reg.emergency_contact || undefined,
+        blood_group: reg.blood_group || undefined,
+        joining_date: new Date().toISOString().split('T')[0],
+        notes: reg.notes || undefined,
+        status: 'active',
+        created_at: new Date().toISOString(),
+      }
+      state.members = [member, ...state.members]
+    }
+
+    state.publicRegistrations = state.publicRegistrations.map((r) =>
+      r.id === id
+        ? {
+            ...r,
+            status: 'approved',
+            member_id: member!.id,
+            reviewed_by: actorId,
+            reviewed_at: new Date().toISOString(),
+          }
+        : r
+    )
+
+    state.auditLogs = [
+      {
+        id: makeId('al'),
+        organization_id: reg.organization_id,
+        branch_id: reg.branch_id,
+        user_id: actorId,
+        action: 'PUBLIC_REGISTRATION_APPROVE',
+        module: 'members',
+        record_id: member.id,
+        new_values: { application_code: reg.application_code, member_code: member.member_code },
+        created_at: new Date().toISOString(),
+      },
+      ...state.auditLogs,
+    ]
+    emit()
+    return { member_id: member.id, member_code: member.member_code }
+  },
+
+  rejectPublicRegistration(id: string, reason: string, actorId = 'demo-user-id') {
+    const reg = state.publicRegistrations.find((r) => r.id === id)
+    if (!reg) throw new Error('Registration not found')
+    state.publicRegistrations = state.publicRegistrations.map((r) =>
+      r.id === id
+        ? {
+            ...r,
+            status: 'rejected',
+            rejection_reason: reason,
+            reviewed_by: actorId,
+            reviewed_at: new Date().toISOString(),
+          }
+        : r
+    )
+    state.auditLogs = [
+      {
+        id: makeId('al'),
+        organization_id: reg.organization_id,
+        branch_id: reg.branch_id,
+        user_id: actorId,
+        action: 'PUBLIC_REGISTRATION_REJECT',
+        module: 'members',
+        record_id: id,
+        new_values: { application_code: reg.application_code, reason },
+        created_at: new Date().toISOString(),
+      },
+      ...state.auditLogs,
+    ]
+    emit()
+  },
+
+  updatePublicRegistration(id: string, patch: Partial<PublicRegistration>) {
+    state.publicRegistrations = state.publicRegistrations.map((r) =>
+      r.id === id ? { ...r, ...patch } : r
+    )
+    emit()
   },
 }

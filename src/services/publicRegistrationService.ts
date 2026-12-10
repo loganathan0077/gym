@@ -1,0 +1,173 @@
+import { supabase, isSupabaseConfigured } from '@/lib/supabase'
+import { demoStore } from '@/lib/demoStore'
+import type { MembershipPlan, PublicRegistration } from '@/types/database'
+
+export interface PublicRegistrationContext {
+  organization: {
+    id: string
+    name: string
+    slug: string
+    logo_url?: string | null
+    phone?: string | null
+    email?: string | null
+    address?: string | null
+    branding_primary_color?: string | null
+  }
+  branch: {
+    id: string
+    name: string
+    slug: string
+    code: string
+    address?: string | null
+    contact_number?: string | null
+    public_registration_enabled: boolean
+  }
+  plans: MembershipPlan[]
+}
+
+export interface SubmitPublicRegistrationInput {
+  orgSlug: string
+  branchSlug: string
+  full_name: string
+  mobile: string
+  dob: string
+  gender: 'male' | 'female' | 'other'
+  plan_id: string
+  start_date: string
+  email?: string
+  emergency_contact?: string
+  address?: string
+  pin_code?: string
+  aadhaar_number?: string
+  blood_group?: string
+  current_weight?: number | null
+  height?: number | null
+  target_weight?: number | null
+  fitness_goals: string[]
+  medical_conditions: string[]
+  medical_notes?: string
+  allergies?: string
+  notes?: string
+  health_consent: boolean
+}
+
+export function slugifyBranchName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+export function getPublicRegistrationUrl(
+  orgSlug: string,
+  branchSlug: string,
+  baseUrl?: string
+): string {
+  const configuredBase =
+    baseUrl ||
+    (import.meta.env.VITE_PUBLIC_APP_URL as string | undefined) ||
+    (typeof window !== 'undefined' && !window.location.origin.includes('localhost')
+      ? window.location.origin
+      : 'https://gym-delta-sandy-99.vercel.app')
+  const cleanBase = configuredBase.replace(/\/+$/, '')
+  return `${cleanBase}/join/${orgSlug}/${branchSlug}`
+}
+
+export const publicRegistrationService = {
+  async getPublicContext(orgSlug: string, branchSlug: string): Promise<PublicRegistrationContext> {
+    if (!isSupabaseConfigured) {
+      return demoStore.getPublicRegistrationContext(orgSlug, branchSlug)
+    }
+    const { data, error } = await supabase.rpc('get_public_registration_context', {
+      p_org_slug: orgSlug,
+      p_branch_slug: branchSlug,
+    })
+    if (error) throw error
+    return data as PublicRegistrationContext
+  },
+
+  async submitPublic(input: SubmitPublicRegistrationInput) {
+    if (!isSupabaseConfigured) {
+      return demoStore.submitPublicRegistration(input)
+    }
+    const { data, error } = await supabase.rpc('submit_public_registration', {
+      p_org_slug: input.orgSlug,
+      p_branch_slug: input.branchSlug,
+      p_full_name: input.full_name,
+      p_mobile: input.mobile,
+      p_dob: input.dob,
+      p_gender: input.gender,
+      p_plan_id: input.plan_id,
+      p_start_date: input.start_date,
+      p_email: input.email || null,
+      p_emergency_contact: input.emergency_contact || null,
+      p_address: input.address || null,
+      p_pin_code: input.pin_code || null,
+      p_aadhaar_number: input.aadhaar_number || null,
+      p_blood_group: input.blood_group || null,
+      p_current_weight: input.current_weight ?? null,
+      p_height: input.height ?? null,
+      p_target_weight: input.target_weight ?? null,
+      p_fitness_goals: input.fitness_goals,
+      p_medical_conditions: input.medical_conditions,
+      p_medical_notes: input.medical_notes || null,
+      p_allergies: input.allergies || null,
+      p_notes: input.notes || null,
+      p_health_consent: input.health_consent,
+    })
+    if (error) throw error
+    return data as {
+      registration_id: string
+      application_code: string
+      organization_name: string
+      branch_name: string
+      contact_number?: string
+    }
+  },
+
+  async list(organizationId: string, branchIds?: string[] | null): Promise<PublicRegistration[]> {
+    let query = supabase
+      .from('public_registrations')
+      .select('*, branch:branches(id, name, code, slug), plan:membership_plans(id, name)')
+      .eq('organization_id', organizationId)
+      .order('created_at', { ascending: false })
+    if (branchIds && branchIds.length > 0) {
+      query = branchIds.length === 1 ? query.eq('branch_id', branchIds[0]) : query.in('branch_id', branchIds)
+    }
+    const { data, error } = await query
+    if (error) throw error
+    return (data || []) as PublicRegistration[]
+  },
+
+  async approve(registrationId: string) {
+    const { data, error } = await supabase.rpc('approve_public_registration', {
+      p_registration_id: registrationId,
+    })
+    if (error) throw error
+    return data as { member_id: string; member_code: string }
+  },
+
+  async reject(registrationId: string, reason: string) {
+    const { error } = await supabase
+      .from('public_registrations')
+      .update({
+        status: 'rejected',
+        rejection_reason: reason,
+        reviewed_at: new Date().toISOString(),
+      })
+      .eq('id', registrationId)
+    if (error) throw error
+  },
+
+  async updateDetails(registrationId: string, patch: Partial<PublicRegistration>) {
+    const { data, error } = await supabase
+      .from('public_registrations')
+      .update({ ...patch, updated_at: new Date().toISOString() })
+      .eq('id', registrationId)
+      .select()
+      .single()
+    if (error) throw error
+    return data as PublicRegistration
+  },
+}

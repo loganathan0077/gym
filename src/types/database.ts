@@ -72,6 +72,8 @@ export interface Branch {
   organization_id: string
   name: string
   code: string
+  slug?: string
+  public_registration_enabled?: boolean
   address?: string
   city?: string
   state?: string
@@ -82,6 +84,47 @@ export interface Branch {
   manager?: { id: string; full_name: string } | null
   opening_date?: string
   status: 'active' | 'inactive'
+}
+
+export interface PublicRegistration {
+  id: string
+  organization_id: string
+  branch_id: string
+  application_code: string
+  full_name: string
+  mobile: string
+  dob: string
+  gender: 'male' | 'female' | 'other'
+  email?: string | null
+  emergency_contact?: string | null
+  address?: string | null
+  pin_code?: string | null
+  aadhaar_number?: string | null
+  blood_group?: string | null
+  current_weight?: number | null
+  height?: number | null
+  target_weight?: number | null
+  fitness_goals: string[]
+  medical_conditions: string[]
+  medical_notes?: string | null
+  allergies?: string | null
+  notes?: string | null
+  health_consent: boolean
+  plan_id?: string | null
+  plan_name?: string | null
+  start_date: string
+  expiry_date?: string | null
+  original_price: number
+  discount_amount: number
+  final_price: number
+  status: 'pending' | 'approved' | 'rejected'
+  member_id?: string | null
+  reviewed_by?: string | null
+  reviewed_at?: string | null
+  rejection_reason?: string | null
+  created_at: string
+  branch?: Branch
+  plan?: MembershipPlan
 }
 
 export interface Member {

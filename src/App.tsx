@@ -20,6 +20,8 @@ import { UsersPage } from '@/pages/UsersPage'
 import { ReportsPage } from '@/pages/ReportsPage'
 import { NotificationsPage } from '@/pages/NotificationsPage'
 import { SettingsPage } from '@/pages/SettingsPage'
+import { PublicRegistrationPage } from '@/pages/PublicRegistrationPage'
+import { PublicRegistrationsPage } from '@/pages/PublicRegistrationsPage'
 
 export function App() {
   return (
@@ -27,6 +29,7 @@ export function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/join/:organizationSlug/:branchSlug" element={<PublicRegistrationPage />} />
           <Route
             element={
               <ProtectedRoute>
@@ -48,6 +51,14 @@ export function App() {
               element={
                 <ProtectedRoute module="members">
                   <MembersPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/public-registrations"
+              element={
+                <ProtectedRoute module="members">
+                  <PublicRegistrationsPage />
                 </ProtectedRoute>
               }
             />

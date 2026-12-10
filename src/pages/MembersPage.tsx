@@ -467,13 +467,13 @@ export function MembersPage() {
         </table>
       </div>
 
-      {/* Register / Edit Member Modal */}
+      {/* Register / Edit Member Modal (Full-screen on mobile, centered modal on desktop) */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-3xl rounded-xl border border-border bg-card p-6 shadow-lg max-h-[90vh] overflow-y-auto">
-            <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
-              <h2 className="text-lg font-semibold">{editingMember ? 'Edit Member Profile' : 'Register New Member'}</h2>
-              <button onClick={() => setShowModal(false)} className="rounded p-1 hover:bg-accent"><X className="h-5 w-5" /></button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 sm:p-4">
+          <div className="h-full w-full sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-xl border border-border bg-card p-4 sm:p-6 shadow-lg overflow-y-auto">
+            <div className="sticky top-0 z-10 -mx-4 -mt-4 mb-4 flex items-center justify-between border-b border-border bg-card px-4 py-3 sm:static sm:mx-0 sm:mt-0 sm:px-0 sm:pt-0 sm:pb-3">
+              <h2 className="text-base sm:text-lg font-semibold">{editingMember ? 'Edit Member Profile' : 'Register New Member'}</h2>
+              <button onClick={() => setShowModal(false)} className="rounded-lg p-2 hover:bg-accent"><X className="h-5 w-5" /></button>
             </div>
 
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">

@@ -5,6 +5,7 @@ import { demoStore } from '@/lib/demoStore'
 import { supabase } from '@/lib/supabase'
 import { organizationService } from '@/services/organizationService'
 import { BranchManagementPanel } from '@/components/BranchManagementPanel'
+import { QrCodeManagementPanel } from '@/components/QrCodeManagementPanel'
 import type { Organization } from '@/types/database'
 import {
   Building,
@@ -14,13 +15,14 @@ import {
   FileText,
   Globe,
   Plus,
+  QrCode,
   Settings,
   Trash2,
   Upload,
   X,
 } from 'lucide-react'
 
-type SettingsTab = 'organization' | 'branches' | 'organizations' | 'audit'
+type SettingsTab = 'organization' | 'branches' | 'qr' | 'organizations' | 'audit'
 
 export function SettingsPage() {
   const {
@@ -42,7 +44,7 @@ export function SettingsPage() {
 
   useEffect(() => {
     const paramTab = searchParams.get('tab') as SettingsTab | null
-    if (paramTab && ['organization', 'branches', 'organizations', 'audit'].includes(paramTab)) {
+    if (paramTab && ['organization', 'branches', 'qr', 'organizations', 'audit'].includes(paramTab)) {
       setActiveTab(paramTab)
     }
   }, [searchParams])
@@ -273,18 +275,32 @@ export function SettingsPage() {
         </button>
 
         {hasPermission('branches', 'view') && (
-          <button
-            type="button"
-            onClick={() => selectTab('branches')}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
-              activeTab === 'branches'
-                ? 'bg-primary text-primary-foreground'
-                : 'border border-border bg-card hover:bg-accent'
-            }`}
-          >
-            <Building2 className="h-4 w-4" />
-            Branch Management
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => selectTab('branches')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+                activeTab === 'branches'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'border border-border bg-card hover:bg-accent'
+              }`}
+            >
+              <Building2 className="h-4 w-4" />
+              Branch Management
+            </button>
+            <button
+              type="button"
+              onClick={() => selectTab('qr')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+                activeTab === 'qr'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'border border-border bg-card hover:bg-accent'
+              }`}
+            >
+              <QrCode className="h-4 w-4" />
+              QR Code Management
+            </button>
+          </>
         )}
 
         {(isPlatformSuperAdmin || organizations.length > 1) && (
@@ -540,6 +556,9 @@ export function SettingsPage() {
 
       {/* Tab 2: Branch Management inside Settings */}
       {activeTab === 'branches' && <BranchManagementPanel />}
+
+      {/* Tab 2b: QR Code Management */}
+      {activeTab === 'qr' && <QrCodeManagementPanel />}
 
       {/* Tab 3: Organizations Management (Platform Super Admin / Multi-org) */}
       {activeTab === 'organizations' && (
