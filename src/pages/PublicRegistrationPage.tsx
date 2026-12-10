@@ -476,8 +476,7 @@ export function PublicRegistrationPage() {
                     : 'text-muted-foreground'
                 }`}
               >
-                <p className="text-[10px] font-bold uppercase">Step {ws.id}</p>
-                <p className="truncate text-[11px] font-medium">{ws.title}</p>
+                <p className="text-[11px] font-bold uppercase">Step {ws.id}</p>
               </div>
             )
           })}
