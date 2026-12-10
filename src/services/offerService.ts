@@ -4,7 +4,7 @@ import type { Offer } from '@/types/database'
 export const offerService = {
   async list(organizationId?: string) {
     let query = supabase
-      .from('offers')
+      .from('gym_offers')
       .select('*')
       .order('created_at', { ascending: false })
     if (organizationId) query = query.eq('organization_id', organizationId)
@@ -15,7 +15,7 @@ export const offerService = {
 
   async create(payload: Partial<Offer>) {
     const { data, error } = await supabase
-      .from('offers')
+      .from('gym_offers')
       .insert(payload)
       .select()
       .single()
@@ -25,7 +25,7 @@ export const offerService = {
 
   async update(id: string, payload: Partial<Offer>) {
     const { data, error } = await supabase
-      .from('offers')
+      .from('gym_offers')
       .update({ ...payload, updated_at: new Date().toISOString() })
       .eq('id', id)
       .select()

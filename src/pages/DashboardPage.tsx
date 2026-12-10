@@ -111,19 +111,19 @@ export function DashboardPage() {
       }
 
       const [memRes, msRes, payRes, expRes, attRes] = await Promise.all([
-        applyBranch(supabase.from('members').select('*')),
+        applyBranch(supabase.from('gym_members').select('*')),
         applyBranch(
           supabase
-            .from('memberships')
+            .from('gym_memberships')
             .select('*, member:members(member_code, full_name, mobile), plan:membership_plans(name)')
         ),
         canViewPayments || canViewRevenue
-          ? applyBranch(supabase.from('payments').select('*'))
+          ? applyBranch(supabase.from('gym_payments').select('*'))
           : Promise.resolve({ data: [] }),
         canViewExpenses
-          ? applyBranch(supabase.from('expenses').select('*'))
+          ? applyBranch(supabase.from('gym_expenses').select('*'))
           : Promise.resolve({ data: [] }),
-        applyBranch(supabase.from('attendance').select('*')),
+        applyBranch(supabase.from('gym_attendance').select('*')),
       ])
 
       setMembers((memRes.data || []) as Member[])

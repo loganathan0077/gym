@@ -4,7 +4,7 @@ import type { Enquiry } from '@/types/database'
 export const enquiryService = {
   async list(organizationId?: string, branchIds?: string[] | null) {
     let query = supabase
-      .from('enquiries')
+      .from('gym_enquiries')
       .select('*')
       .order('created_at', { ascending: false })
     if (organizationId) query = query.eq('organization_id', organizationId)
@@ -18,7 +18,7 @@ export const enquiryService = {
 
   async create(payload: Partial<Enquiry>) {
     const { data, error } = await supabase
-      .from('enquiries')
+      .from('gym_enquiries')
       .insert(payload)
       .select()
       .single()
@@ -28,7 +28,7 @@ export const enquiryService = {
 
   async update(id: string, payload: Partial<Enquiry>) {
     const { data, error } = await supabase
-      .from('enquiries')
+      .from('gym_enquiries')
       .update({ ...payload, updated_at: new Date().toISOString() })
       .eq('id', id)
       .select()

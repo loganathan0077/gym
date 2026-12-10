@@ -4,7 +4,7 @@ import type { Expense } from '@/types/database'
 export const expenseService = {
   async list(organizationId?: string, branchIds?: string[] | null) {
     let query = supabase
-      .from('expenses')
+      .from('gym_expenses')
       .select('*')
       .order('expense_date', { ascending: false })
     if (organizationId) query = query.eq('organization_id', organizationId)
@@ -18,7 +18,7 @@ export const expenseService = {
 
   async create(payload: Partial<Expense>) {
     const { data, error } = await supabase
-      .from('expenses')
+      .from('gym_expenses')
       .insert(payload)
       .select()
       .single()

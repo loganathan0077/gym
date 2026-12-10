@@ -253,19 +253,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         organizationService.getById(orgId).catch(() => null),
         organizationService.getSettings(orgId).catch(() => null),
         supabase
-          .from('branches')
+          .from('gym_branches')
           .select('*')
           .eq('organization_id', orgId)
           .order('created_at', { ascending: true }),
         supabase
-          .from('user_branch_assignments')
-          .select('branch_id, is_default')
+          .from('gym_user_access')
+          .select('branch_id')
           .eq('user_id', userProfile.id)
-          .eq('organization_id', orgId),
+          .eq('organization_id', orgId)
+          .eq('status', 'active'),
       ])
 
       const allOrgBranches = (branchList.data || []) as Branch[]
-      const assignedIds = (assignmentsRes.data || []).map((a: any) => a.branch_id)
+      const assignedIds = (assignmentsRes.data || [])
+        .map((a: any) => a.branch_id)
+        .filter(Boolean)
       const effectiveAssigned =
         assignedIds.length > 0
           ? assignedIds
@@ -298,47 +301,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loadUserProfile = useCallback(
     async (userId: string) => {
-      const { data: profileData, error } = await supabase
-        .from('profiles')
-        .select('*, role:roles(*)')
-        .eq('id', userId)
-        .single()
+      const { data: accessRows, error } = await supabase
+        .from('gym_user_access')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('status', 'active')
+        .order('created_at', { ascending: true })
 
-      if (error || !profileData) {
+      if (error || !accessRows || accessRows.length === 0) {
         setProfile(null)
         setPermissions(new Set())
         return
       }
 
-      if (profileData.status !== 'active') {
-        await supabase.auth.signOut()
-        setProfile(null)
-        setPermissions(new Set())
-        return
+      const primary = accessRows[0] as any
+      const roleSlug = primary.role as RoleSlug
+      const typedProfile: UserProfile = {
+        id: userId,
+        full_name: primary.full_name || primary.email || 'GymFlow User',
+        email: primary.email || '',
+        role_id: primary.id,
+        organization_id: primary.organization_id || undefined,
+        default_branch_id: primary.branch_id || null,
+        status: primary.status,
+        role: {
+          id: primary.id,
+          organization_id: primary.organization_id || null,
+          name: roleSlug.replace(/_/g, ' '),
+          slug: roleSlug,
+          description: '',
+          is_system: true,
+        },
       }
-
-      const typedProfile = profileData as UserProfile
       setProfile(typedProfile)
 
       if (
-        typedProfile.role?.slug === 'super_admin' ||
-        typedProfile.role?.slug === 'platform_super_admin' ||
-        typedProfile.role?.slug === 'organization_owner'
+        roleSlug === 'super_admin' ||
+        roleSlug === 'platform_super_admin' ||
+        roleSlug === 'organization_owner'
       ) {
         setPermissions(new Set(['*']))
       } else {
-        const { data: rolePerms } = await supabase
-          .from('role_permissions')
-          .select('permission:permissions(module, action)')
-          .eq('role_id', typedProfile.role_id)
-
-        const permSet = new Set<string>()
-        rolePerms?.forEach((rp: any) => {
-          if (rp.permission) {
-            permSet.add(`${rp.permission.module}:${rp.permission.action}`)
-          }
-        })
-        setPermissions(permSet)
+        setPermissions(new Set(DEMO_ROLE_PERMISSIONS[roleSlug] || []))
       }
 
       await loadSupabaseTenantContext(typedProfile)

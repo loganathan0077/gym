@@ -36,7 +36,7 @@ export function setCachedBranding(org: Pick<Organization, 'name' | 'logo_url'> |
 export const organizationService = {
   async listAuthorized(): Promise<Organization[]> {
     const { data, error } = await supabase
-      .from('organizations')
+      .from('gym_organizations')
       .select('*')
       .order('created_at', { ascending: true })
     if (error) throw error
@@ -45,7 +45,7 @@ export const organizationService = {
 
   async getById(id: string): Promise<Organization | null> {
     const { data, error } = await supabase
-      .from('organizations')
+      .from('gym_organizations')
       .select('*')
       .eq('id', id)
       .maybeSingle()
@@ -55,7 +55,7 @@ export const organizationService = {
 
   async getSettings(organizationId: string): Promise<OrganizationSettings | null> {
     const { data, error } = await supabase
-      .from('organization_settings')
+      .from('gym_organization_settings')
       .select('*')
       .eq('organization_id', organizationId)
       .maybeSingle()
@@ -65,7 +65,7 @@ export const organizationService = {
 
   async updateProfile(id: string, payload: Partial<Organization>): Promise<Organization> {
     const { data, error } = await supabase
-      .from('organizations')
+      .from('gym_organizations')
       .update({ ...payload, updated_at: new Date().toISOString() })
       .eq('id', id)
       .select()
@@ -79,7 +79,7 @@ export const organizationService = {
     payload: Partial<OrganizationSettings>
   ): Promise<OrganizationSettings> {
     const { data, error } = await supabase
-      .from('organization_settings')
+      .from('gym_organization_settings')
       .upsert(
         {
           organization_id: organizationId,

@@ -4,7 +4,7 @@ import type { Role, UserProfile } from '@/types/database'
 export const userService = {
   async listUsers(organizationId: string): Promise<UserProfile[]> {
     const { data, error } = await supabase
-      .from('profiles')
+      .from('gym_user_access')
       .select(
         '*, role:roles(*), branch_assignments:user_branch_assignments(id, organization_id, user_id, branch_id, is_default, branch:branches(id, name, code))'
       )

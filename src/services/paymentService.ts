@@ -42,7 +42,7 @@ export interface CreatePaymentRpcInput {
 export const paymentService = {
   async list(organizationId?: string, branchIds?: string[] | null): Promise<Payment[]> {
     let query = supabase
-      .from('payments')
+      .from('gym_payments')
       .select(PAYMENT_SELECT)
       .order('payment_date', { ascending: false })
     if (organizationId) query = query.eq('organization_id', organizationId)
@@ -56,7 +56,7 @@ export const paymentService = {
 
   async getById(paymentId: string): Promise<Payment> {
     const { data, error } = await supabase
-      .from('payments')
+      .from('gym_payments')
       .select(PAYMENT_SELECT)
       .eq('id', paymentId)
       .single()
@@ -66,7 +66,7 @@ export const paymentService = {
 
   async listMembershipsByMember(memberId: string): Promise<Membership[]> {
     const { data, error } = await supabase
-      .from('memberships')
+      .from('gym_memberships')
       .select('*, plan:membership_plans(*), branch:branches(id, name, code, address, contact_number)')
       .eq('member_id', memberId)
       .order('created_at', { ascending: false })
@@ -76,7 +76,7 @@ export const paymentService = {
 
   async listAllMemberships(organizationId?: string, branchIds?: string[] | null): Promise<Membership[]> {
     let query = supabase
-      .from('memberships')
+      .from('gym_memberships')
       .select('*, plan:membership_plans(id, name, duration_value, duration_unit)')
       .order('created_at', { ascending: false })
     if (organizationId) query = query.eq('organization_id', organizationId)
@@ -90,7 +90,7 @@ export const paymentService = {
 
   async getOrganization(organizationId: string): Promise<Organization | null> {
     const { data, error } = await supabase
-      .from('organizations')
+      .from('gym_organizations')
       .select('*')
       .eq('id', organizationId)
       .maybeSingle()

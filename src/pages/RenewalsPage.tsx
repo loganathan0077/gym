@@ -23,7 +23,7 @@ export function RenewalsPage() {
       )
     }
     let query = supabase
-      .from('memberships')
+      .from('gym_memberships')
       .select('*, member:members(member_code, full_name, mobile), plan:membership_plans(name)')
       .eq('organization_id', orgId)
       .order('expiry_date', { ascending: true })

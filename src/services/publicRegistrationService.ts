@@ -113,7 +113,7 @@ export const publicRegistrationService = {
     if (!isSupabaseConfigured) {
       return demoStore.getPublicRegistrationContext(orgSlug, branchSlug)
     }
-    const { data, error } = await supabase.rpc('get_public_registration_context', {
+    const { data, error } = await supabase.rpc('gym_get_public_registration_context', {
       p_org_slug: orgSlug,
       p_branch_slug: branchSlug,
     })
@@ -125,7 +125,7 @@ export const publicRegistrationService = {
     if (!isSupabaseConfigured) {
       return demoStore.submitPublicRegistration(input)
     }
-    const { data, error } = await supabase.rpc('submit_public_registration', {
+    const { data, error } = await supabase.rpc('gym_submit_public_registration', {
       p_org_slug: input.orgSlug,
       p_branch_slug: input.branchSlug,
       p_full_name: input.full_name,
@@ -163,7 +163,7 @@ export const publicRegistrationService = {
 
   async list(organizationId: string, branchIds?: string[] | null): Promise<PublicRegistration[]> {
     let query = supabase
-      .from('public_registrations')
+      .from('gym_public_registrations')
       .select('*, branch:branches(id, name, code, slug), plan:membership_plans(id, name)')
       .eq('organization_id', organizationId)
       .order('created_at', { ascending: false })
@@ -185,7 +185,7 @@ export const publicRegistrationService = {
 
   async reject(registrationId: string, reason: string) {
     const { error } = await supabase
-      .from('public_registrations')
+      .from('gym_public_registrations')
       .update({
         status: 'rejected',
         rejection_reason: reason,
@@ -197,7 +197,7 @@ export const publicRegistrationService = {
 
   async updateDetails(registrationId: string, patch: Partial<PublicRegistration>) {
     const { data, error } = await supabase
-      .from('public_registrations')
+      .from('gym_public_registrations')
       .update({ ...patch, updated_at: new Date().toISOString() })
       .eq('id', registrationId)
       .select()

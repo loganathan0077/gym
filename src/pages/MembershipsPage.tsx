@@ -111,7 +111,7 @@ export function MembershipsPage() {
         return
       }
       let mshipQuery = supabase
-        .from('memberships')
+        .from('gym_memberships')
         .select('*, member:members(member_code, full_name, mobile), plan:membership_plans(name)')
         .eq('organization_id', orgId)
         .order('created_at', { ascending: false })
@@ -352,7 +352,7 @@ export function MembershipsPage() {
 
       // Supabase mode: insert new membership (never overwriting previous history)
       const { data: mship, error: mErr } = await supabase
-        .from('memberships')
+        .from('gym_memberships')
         .insert({
           organization_id: orgId,
           branch_id: selectedMember.branch_id,

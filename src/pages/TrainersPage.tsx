@@ -35,7 +35,7 @@ export function TrainersPage() {
       setTrainers(demoStore.getTrainers(orgId, activeBranchFilterIds))
       return demoStore.subscribe(() => setTrainers(demoStore.getTrainers(orgId, activeBranchFilterIds)))
     }
-    let query = supabase.from('trainers').select('*').eq('organization_id', orgId).order('created_at', { ascending: false })
+    let query = supabase.from('gym_staff').select('*').eq('organization_id', orgId).eq('role', 'trainer').order('created_at', { ascending: false })
     if (activeBranchFilterIds && activeBranchFilterIds.length > 0) {
       query = activeBranchFilterIds.length === 1 ? query.eq('branch_id', activeBranchFilterIds[0]) : query.in('branch_id', activeBranchFilterIds)
     }
@@ -59,7 +59,7 @@ export function TrainersPage() {
       return
     }
     const { data, error } = await supabase
-      .from('trainers')
+      .from('gym_staff')
       .insert({ ...values, organization_id: orgId, branch_id: branchId })
       .select()
       .single()

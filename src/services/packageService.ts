@@ -4,7 +4,7 @@ import type { MembershipPlan } from '@/types/database'
 export const packageService = {
   async list(organizationId?: string) {
     let query = supabase
-      .from('membership_plans')
+      .from('gym_packages')
       .select('*')
       .order('selling_price', { ascending: true })
     if (organizationId) query = query.eq('organization_id', organizationId)
@@ -15,7 +15,7 @@ export const packageService = {
 
   async create(payload: Partial<MembershipPlan>) {
     const { data, error } = await supabase
-      .from('membership_plans')
+      .from('gym_packages')
       .insert(payload)
       .select()
       .single()
@@ -25,7 +25,7 @@ export const packageService = {
 
   async update(id: string, payload: Partial<MembershipPlan>) {
     const { data, error } = await supabase
-      .from('membership_plans')
+      .from('gym_packages')
       .update({ ...payload, updated_at: new Date().toISOString() })
       .eq('id', id)
       .select()
@@ -35,7 +35,7 @@ export const packageService = {
   },
 
   async remove(id: string) {
-    const { error } = await supabase.from('membership_plans').delete().eq('id', id)
+    const { error } = await supabase.from('gym_packages').delete().eq('id', id)
     if (error) throw error
   },
 }

@@ -235,7 +235,7 @@ export function MembersPage() {
     const [{ data: freshMember }, { data: branch }, { data: mship }, { data: pay }] = await Promise.all([
       supabase.from('members').select('*').eq('id', member.id).single(),
       supabase.from('branches').select('*').eq('id', member.branch_id).maybeSingle(),
-      supabase.from('memberships').select('*, plan:membership_plans(name)').eq('member_id', member.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      supabase.from('gym_memberships').select('*, plan:gym_packages(name)').eq('member_id', member.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
       hasPermission('payments', 'view')
         ? supabase.from('payments').select('*').eq('member_id', member.id).order('payment_date', { ascending: false }).limit(1).maybeSingle()
         : Promise.resolve({ data: null }),
@@ -255,7 +255,7 @@ export function MembersPage() {
       return
     }
     const { data } = await supabase
-      .from('memberships')
+      .from('gym_memberships')
       .select('*, plan:membership_plans(name)')
       .eq('member_id', member.id)
       .order('created_at', { ascending: false })

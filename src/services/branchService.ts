@@ -17,7 +17,7 @@ export function generateBranchCode(branchName: string, existingCodes: string[]):
 export const branchService = {
   async list(organizationId?: string) {
     let query = supabase
-      .from('branches')
+      .from('gym_branches')
       .select('*')
       .order('created_at', { ascending: false })
     if (organizationId) {
@@ -30,7 +30,7 @@ export const branchService = {
 
   async create(payload: Partial<Branch>) {
     const { data, error } = await supabase
-      .from('branches')
+      .from('gym_branches')
       .insert(payload)
       .select()
       .single()
@@ -40,7 +40,7 @@ export const branchService = {
 
   async update(id: string, payload: Partial<Branch>) {
     const { data, error } = await supabase
-      .from('branches')
+      .from('gym_branches')
       .update({ ...payload, updated_at: new Date().toISOString() })
       .eq('id', id)
       .select()

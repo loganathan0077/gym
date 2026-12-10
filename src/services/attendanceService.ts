@@ -5,7 +5,7 @@ export const attendanceService = {
     const startOfDay = new Date()
     startOfDay.setHours(0, 0, 0, 0)
     let query = supabase
-      .from('attendance')
+      .from('gym_attendance')
       .select('*, member:members(member_code, full_name, mobile, status)')
       .gte('check_in_time', startOfDay.toISOString())
       .order('check_in_time', { ascending: false })
@@ -26,7 +26,7 @@ export const attendanceService = {
     recorded_by?: string
   }) {
     const { data, error } = await supabase
-      .from('attendance')
+      .from('gym_attendance')
       .insert(payload)
       .select('*, member:members(member_code, full_name, mobile, status)')
       .single()
@@ -36,7 +36,7 @@ export const attendanceService = {
 
   async checkOut(id: string) {
     const { data, error } = await supabase
-      .from('attendance')
+      .from('gym_attendance')
       .update({ check_out_time: new Date().toISOString() })
       .eq('id', id)
       .select()

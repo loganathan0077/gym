@@ -78,19 +78,19 @@ export const reportsService = {
       trainersRes,
     ] = await Promise.all([
       (() => {
-        let q = supabase.from('branches').select('*').eq('organization_id', organizationId)
+        let q = supabase.from('gym_branches').select('*').eq('organization_id', organizationId)
         if (branchIds && branchIds.length > 0) {
           q = branchIds.length === 1 ? q.eq('id', branchIds[0]) : q.in('id', branchIds)
         }
         return q
       })(),
       permissions.canViewMembers
-        ? applyBranch(supabase.from('members').select('*'))
+        ? applyBranch(supabase.from('gym_members').select('*'))
         : Promise.resolve({ data: [] }),
       permissions.canViewMemberships
         ? applyBranch(
             supabase
-              .from('memberships')
+              .from('gym_memberships')
               .select(
                 '*, member:members(id, member_code, full_name, mobile), plan:membership_plans(id, name), branch:branches(id, name, code)'
               )
@@ -102,7 +102,7 @@ export const reportsService = {
       permissions.canViewPayments
         ? applyBranch(
             supabase
-              .from('payments')
+              .from('gym_payments')
               .select(
                 '*, member:members(id, member_code, full_name, mobile), membership:memberships(id, plan:membership_plans(name)), branch:branches(id, name, code), allocations:payment_allocations(*)'
               )
@@ -112,12 +112,12 @@ export const reportsService = {
         ? applyBranch(supabase.from('payment_refunds').select('*'))
         : Promise.resolve({ data: [] }),
       permissions.canViewExpenses
-        ? applyBranch(supabase.from('expenses').select('*'))
+        ? applyBranch(supabase.from('gym_expenses').select('*'))
         : Promise.resolve({ data: [] }),
       permissions.canViewAttendance
         ? applyBranch(
             supabase
-              .from('attendance')
+              .from('gym_attendance')
               .select('id, branch_id, member_id, check_in_time, check_out_time, recorded_by, member:members(id, member_code, full_name)')
           )
         : Promise.resolve({ data: [] }),
@@ -125,11 +125,11 @@ export const reportsService = {
         ? applyBranch(
             // Explicitly exclude confidential salary column
             supabase
-              .from('staff')
+              .from('gym_staff')
               .select('id, branch_id, profile_id, staff_code, full_name, designation, employment_status')
           )
         : Promise.resolve({ data: [] }),
-      applyBranch(supabase.from('trainers').select('id, branch_id, profile_id, full_name, specialization, status')),
+      applyBranch(supabase.from('gym_staff').select('id, branch_id, user_id, full_name, specialization, status').eq('role', 'trainer')),
     ])
 
     return {

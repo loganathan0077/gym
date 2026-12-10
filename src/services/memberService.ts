@@ -4,7 +4,7 @@ import type { Member } from '@/types/database'
 export const memberService = {
   async list(organizationId?: string, branchIds?: string[] | null) {
     let query = supabase
-      .from('members')
+      .from('gym_members')
       .select('*')
       .order('created_at', { ascending: false })
     if (organizationId) {
@@ -49,7 +49,7 @@ export const memberService = {
 
   async update(id: string, payload: Partial<Member>) {
     const { data, error } = await supabase
-      .from('members')
+      .from('gym_members')
       .update({ ...payload, updated_at: new Date().toISOString() })
       .eq('id', id)
       .select()
