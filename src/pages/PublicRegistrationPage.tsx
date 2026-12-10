@@ -18,6 +18,7 @@ import {
   MapPin,
   Phone,
   ShieldCheck,
+  Tag,
   X,
 } from 'lucide-react'
 
@@ -89,7 +90,6 @@ export function PublicRegistrationPage() {
 
   // Step 3: Membership Selection
   const [selectedPlanId, setSelectedPlanId] = useState('')
-  const [selectedOfferId, setSelectedOfferId] = useState('')
   const [startDate, setStartDate] = useState(getTodayLocalDate)
 
   // Step 4: Terms & Conditions
@@ -162,10 +162,14 @@ export function PublicRegistrationPage() {
     return ctx.offers.filter((o) => isOfferEligibleForPlanAndBranch(o, selectedPlan, ctx.branch.id).eligible)
   }, [ctx, selectedPlan])
 
-  const selectedOffer = useMemo(
-    () => eligibleOffers.find((o) => o.id === selectedOfferId) || null,
-    [eligibleOffers, selectedOfferId]
-  )
+  const selectedOffer = useMemo(() => {
+    if (!selectedPlan || eligibleOffers.length === 0) return null
+    return (
+      eligibleOffers.find(
+        (o) => Array.isArray(o.applicable_plan_ids) && o.applicable_plan_ids.includes(selectedPlan.id)
+      ) || eligibleOffers[0]
+    )
+  }, [eligibleOffers, selectedPlan])
 
   const calculation = useMemo(() => {
     if (!selectedPlan) return null
@@ -765,10 +769,7 @@ export function PublicRegistrationPage() {
                       <button
                         key={p.id}
                         type="button"
-                        onClick={() => {
-                          setSelectedPlanId(p.id)
-                          setSelectedOfferId(primaryOffer ? primaryOffer.id : '')
-                        }}
+                        onClick={() => setSelectedPlanId(p.id)}
                         className={`rounded-xl border p-4 text-left transition-all ${
                           selected
                             ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
@@ -792,9 +793,17 @@ export function PublicRegistrationPage() {
                           )}
                         </div>
                         {offerBadge && (
-                          <span className="mt-1.5 inline-block rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                            {offerBadge}
-                          </span>
+                          <div className="mt-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5">
+                            <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                              <Tag className="h-3.5 w-3.5 shrink-0" />
+                              <span>{offerBadge}</span>
+                            </div>
+                            {primaryOffer?.description && (
+                              <p className="mt-0.5 text-[11px] text-emerald-700/90">
+                                {primaryOffer.description}
+                              </p>
+                            )}
+                          </div>
                         )}
                         {discount > 0 && (
                           <p className="mt-0.5 text-[11px] font-medium text-emerald-600">
@@ -821,50 +830,6 @@ export function PublicRegistrationPage() {
                     className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm"
                   />
                 </div>
-                {selectedPlan && eligibleOffers.length > 0 && (
-                  <div className="space-y-2 pt-2">
-                    <label className="block text-xs font-medium text-foreground">
-                      Available Offers (Optional)
-                    </label>
-                    <div className="space-y-2">
-                      {eligibleOffers.map((offer) => {
-                        const isSelected = selectedOfferId === offer.id
-                        return (
-                          <button
-                            key={offer.id}
-                            type="button"
-                            onClick={() => setSelectedOfferId(isSelected ? '' : offer.id)}
-                            className={`w-full text-left rounded-xl border p-3 transition-all ${
-                              isSelected
-                                ? 'border-primary bg-primary/5 ring-1 ring-primary'
-                                : 'border-border hover:border-primary/40'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-semibold text-foreground">{offer.name}</span>
-                              <span className="text-xs font-bold text-emerald-600">
-                                {offer.offer_type === 'percentage_discount'
-                                  ? `${offer.discount_percentage}% OFF`
-                                  : offer.offer_type === 'fixed_discount'
-                                    ? `${formatCurrency(offer.discount_amount ?? 0)} OFF`
-                                    : offer.offer_type === 'bonus_duration'
-                                      ? `+${offer.bonus_days ?? 0} Bonus Days`
-                                      : 'Buy 1 Get 1'}
-                              </span>
-                            </div>
-                            {offer.description && (
-                              <p className="text-[11px] text-muted-foreground mt-0.5">{offer.description}</p>
-                            )}
-                            <p className="text-[11px] text-muted-foreground mt-0.5">
-                              Valid till {offer.end_date}
-                            </p>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )}
-
                 {calculation && selectedPlan && (
                   <div className="rounded-xl border border-border bg-muted/30 p-3 text-xs space-y-1">
                     <div className="flex justify-between">
@@ -872,15 +837,28 @@ export function PublicRegistrationPage() {
                       <span className="font-semibold">{selectedPlan.name}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Original Package Price:</span>
+                      <span className="text-muted-foreground">Package Price:</span>
                       <span>{formatCurrency(selectedPlan.selling_price)}</span>
                     </div>
+                    {selectedOffer && (
+                      <div className="flex justify-between text-emerald-600">
+                        <span>Applied Offer:</span>
+                        <span className="font-medium">{selectedOffer.name}</span>
+                      </div>
+                    )}
                     {calculation.discountAmount > 0 && (
                       <div className="flex justify-between text-emerald-600">
-                        <span>Less: Offer Discount ({selectedOffer?.name}):</span>
+                        <span>Discount Amount:</span>
                         <span>-{formatCurrency(calculation.discountAmount)}</span>
                       </div>
                     )}
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Actual Duration:</span>
+                      <span className="font-medium">
+                        {selectedPlan.duration_value + (calculation.bonusMonths || 0)} {selectedPlan.duration_unit}
+                        {calculation.bonusDays > 0 ? ` + ${calculation.bonusDays} days` : ''}
+                      </span>
+                    </div>
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Calculated Expiry Date:</span>
                       <span className="font-semibold">{calculation.expiryDate}</span>
