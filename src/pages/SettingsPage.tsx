@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { organizationService } from '@/services/organizationService'
 import { BranchManagementPanel } from '@/components/BranchManagementPanel'
 import { QrCodeManagementPanel } from '@/components/QrCodeManagementPanel'
+import { DEFAULT_TERMS_AND_CONDITIONS } from '@/services/publicRegistrationService'
 import type { Organization } from '@/types/database'
 import {
   Building,
@@ -67,6 +68,7 @@ export function SettingsPage() {
   const [website, setWebsite] = useState('')
   const [gstNumber, setGstNumber] = useState('')
   const [receiptFooter, setReceiptFooter] = useState('')
+  const [termsAndConditions, setTermsAndConditions] = useState(DEFAULT_TERMS_AND_CONDITIONS)
   const [allowCrossBranchCheckin, setAllowCrossBranchCheckin] = useState(false)
 
   const [savingOrg, setSavingOrg] = useState(false)
@@ -103,6 +105,9 @@ export function SettingsPage() {
     setWebsite(organization.website || '')
     setGstNumber(organization.gst_number || '')
     setReceiptFooter(organizationSettings?.receipt_footer || '')
+    setTermsAndConditions(
+      organizationSettings?.terms_and_conditions || DEFAULT_TERMS_AND_CONDITIONS
+    )
     setAllowCrossBranchCheckin(Boolean(organizationSettings?.allow_cross_branch_checkin))
   }, [organization, organizationSettings])
 
@@ -173,12 +178,14 @@ export function SettingsPage() {
         demoStore.updateOrganization(organization.id, orgPayload, profile?.id)
         demoStore.updateOrganizationSettings(organization.id, {
           receipt_footer: receiptFooter.trim() || null,
+          terms_and_conditions: termsAndConditions.trim() || DEFAULT_TERMS_AND_CONDITIONS,
           allow_cross_branch_checkin: allowCrossBranchCheckin,
         })
       } else {
         await organizationService.updateProfile(organization.id, orgPayload)
         await organizationService.upsertSettings(organization.id, {
           receipt_footer: receiptFooter.trim() || null,
+          terms_and_conditions: termsAndConditions.trim() || DEFAULT_TERMS_AND_CONDITIONS,
           allow_cross_branch_checkin: allowCrossBranchCheckin,
           updated_by: profile?.id,
         })
@@ -523,6 +530,18 @@ export function SettingsPage() {
                     onChange={(e) => setReceiptFooter(e.target.value)}
                     placeholder="Thank you for training with us!"
                     className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm disabled:opacity-60"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-medium">
+                    Public Registration Terms & Conditions
+                  </label>
+                  <textarea
+                    rows={5}
+                    disabled={!canEditOrg}
+                    value={termsAndConditions}
+                    onChange={(e) => setTermsAndConditions(e.target.value)}
+                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-xs leading-relaxed disabled:opacity-60"
                   />
                 </div>
                 <div className="sm:col-span-2">

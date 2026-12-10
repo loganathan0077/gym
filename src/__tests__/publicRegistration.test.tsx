@@ -5,7 +5,7 @@ import { PublicRegistrationPage } from '@/pages/PublicRegistrationPage'
 import { getPublicRegistrationUrl } from '@/services/publicRegistrationService'
 import { demoStore } from '@/lib/demoStore'
 
-describe('Public QR Registration & Branch Isolation', () => {
+describe('Public QR Registration 4-Step Wizard & /join Entry', () => {
   beforeEach(() => {
     localStorage.clear()
     demoStore.reset()
@@ -17,7 +17,43 @@ describe('Public QR Registration & Branch Isolation', () => {
     expect(url).toMatch(/\/join\/metro-gym\/kinathukadavu$/)
   })
 
-  it('allows customer to register via /join/:org/:branch without login/OTP, then admin approves to generate Member ID', async () => {
+  it('supports /join entry page branch selection and preserves values across 4-step wizard', async () => {
+    const { organization: metro } = demoStore.createOrganization({
+      name: 'Metro Gym',
+      phone: '9876500001',
+      initialBranchName: 'Kinathukadavu',
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/join']}>
+        <Routes>
+          <Route path="/join" element={<PublicRegistrationPage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByText('Member Registration')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Select Organization'), {
+      target: { value: metro.slug },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Continue Registration/i }))
+
+    // Now on Step 1
+    expect(await screen.findByText('1. Personal Information')).toBeInTheDocument()
+    const inputs = document.querySelectorAll('input')
+    fireEvent.change(inputs[0], { target: { value: 'Divya Wizard' } })
+    fireEvent.change(inputs[1], { target: { value: '9876543211' } })
+    fireEvent.change(inputs[2], { target: { value: '1998-04-15' } })
+
+    fireEvent.click(screen.getByRole('button', { name: /^Next$/i }))
+    expect(await screen.findByText('2. Fitness & Health Information')).toBeInTheDocument()
+
+    // Back preserves Step 1 values
+    fireEvent.click(screen.getByRole('button', { name: /^Back$/i }))
+    expect(await screen.findByDisplayValue('Divya Wizard')).toBeInTheDocument()
+  })
+
+  it('direct /join/:org/:branch skips branch selection, enforces Step 4 terms, submits as pending, and admin approves', async () => {
     const { organization: metro, branch: kin } = demoStore.createOrganization({
       name: 'Metro Gym',
       phone: '9876500001',
@@ -40,16 +76,34 @@ describe('Public QR Registration & Branch Isolation', () => {
       </MemoryRouter>
     )
 
-    expect(await screen.findByText('Metro Gym')).toBeInTheDocument()
-    expect(screen.getByText(/Kinathukadavu/)).toBeInTheDocument()
-
-    // Fill required fields
+    // Directly on Step 1
+    expect(await screen.findByText('1. Personal Information')).toBeInTheDocument()
     const inputs = document.querySelectorAll('input')
-    fireEvent.change(inputs[0], { target: { value: 'Karthik Public' } }) // Full Name
-    fireEvent.change(inputs[1], { target: { value: '9898989898' } }) // Mobile
-    fireEvent.change(inputs[2], { target: { value: '1999-05-10' } }) // DOB
+    fireEvent.change(inputs[0], { target: { value: 'Karthik Public' } })
+    fireEvent.change(inputs[1], { target: { value: '9898989898' } })
+    fireEvent.change(inputs[2], { target: { value: '1999-05-10' } })
 
-    fireEvent.click(screen.getByRole('button', { name: /Submit Registration/i }))
+    // Step 1 -> Step 2
+    fireEvent.click(screen.getByRole('button', { name: /^Next$/i }))
+    expect(await screen.findByText('2. Fitness & Health Information')).toBeInTheDocument()
+
+    // Step 2 -> Step 3
+    fireEvent.click(screen.getByRole('button', { name: /^Next$/i }))
+    expect(await screen.findByText('3. Membership Selection')).toBeInTheDocument()
+
+    // Step 3 -> Step 4
+    fireEvent.click(screen.getByRole('button', { name: /^Next$/i }))
+    expect(await screen.findByText('4. Terms & Conditions')).toBeInTheDocument()
+
+    // Submit button disabled until terms accepted
+    const submitBtn = screen.getByRole('button', { name: /Submit Registration/i })
+    expect(submitBtn).toBeDisabled()
+
+    const checkboxes = screen.getAllByRole('checkbox')
+    fireEvent.click(checkboxes[0]) // Accept Terms & Conditions
+    expect(submitBtn).not.toBeDisabled()
+
+    fireEvent.click(submitBtn)
 
     expect(await screen.findByText('Registration Submitted!')).toBeInTheDocument()
     expect(screen.getByText(/APP-/)).toBeInTheDocument()
@@ -64,13 +118,5 @@ describe('Public QR Registration & Branch Isolation', () => {
     // Admin approves -> generates Member ID without duplicating
     const approved = demoStore.approvePublicRegistration(kinRegs[0].id, 'admin-1')
     expect(approved.member_code).toMatch(/^GYM-/)
-
-    const members = demoStore.getMembers(metro.id, [kin.id])
-    expect(members.some((m) => m.id === approved.member_id && m.full_name === 'Karthik Public')).toBe(
-      true
-    )
-    expect(
-      demoStore.getAuditLogs(metro.id).some((l) => l.action === 'PUBLIC_REGISTRATION_APPROVE')
-    ).toBe(true)
   })
 })

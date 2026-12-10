@@ -2,6 +2,28 @@ import { supabase, isSupabaseConfigured } from '@/lib/supabase'
 import { demoStore } from '@/lib/demoStore'
 import type { MembershipPlan, PublicRegistration } from '@/types/database'
 
+export const DEFAULT_TERMS_AND_CONDITIONS = `1. The customer confirms that all submitted information is accurate.
+2. Membership is governed by the selected package and its validity.
+3. Members must follow gym rules and safety instructions.
+4. Members should inform gym management about relevant medical conditions and physical limitations.
+5. Cancellation, refund and membership transfer are subject to the gym's published policies.
+6. Registration and fitness information may be used for membership administration and fitness safety.`
+
+export interface PublicOrgDirectoryItem {
+  id: string
+  name: string
+  slug: string
+  logo_url?: string | null
+  branches: Array<{
+    id: string
+    name: string
+    slug: string
+    code: string
+    address?: string | null
+    contact_number?: string | null
+  }>
+}
+
 export interface PublicRegistrationContext {
   organization: {
     id: string
@@ -12,6 +34,7 @@ export interface PublicRegistrationContext {
     email?: string | null
     address?: string | null
     branding_primary_color?: string | null
+    terms_and_conditions?: string | null
   }
   branch: {
     id: string
@@ -75,6 +98,15 @@ export function getPublicRegistrationUrl(
 }
 
 export const publicRegistrationService = {
+  async getPublicDirectory(): Promise<PublicOrgDirectoryItem[]> {
+    if (!isSupabaseConfigured) {
+      return demoStore.getPublicDirectory()
+    }
+    const { data, error } = await supabase.rpc('get_public_organizations_and_branches')
+    if (error) throw error
+    return (data || []) as PublicOrgDirectoryItem[]
+  },
+
   async getPublicContext(orgSlug: string, branchSlug: string): Promise<PublicRegistrationContext> {
     if (!isSupabaseConfigured) {
       return demoStore.getPublicRegistrationContext(orgSlug, branchSlug)

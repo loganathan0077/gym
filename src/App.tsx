@@ -29,6 +29,7 @@ export function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/join" element={<PublicRegistrationPage />} />
           <Route path="/join/:organizationSlug/:branchSlug" element={<PublicRegistrationPage />} />
           <Route
             element={

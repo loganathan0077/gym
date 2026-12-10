@@ -1683,6 +1683,33 @@ export const demoStore = {
   },
 
   // Public QR Registrations
+  getPublicDirectory() {
+    return state.organizations
+      .filter((o) => o.status === 'active')
+      .map((o) => ({
+        id: o.id,
+        name: o.name,
+        slug: o.slug,
+        logo_url: o.logo_url,
+        branches: state.branches
+          .filter(
+            (b) =>
+              b.organization_id === o.id &&
+              b.status === 'active' &&
+              (b.public_registration_enabled ?? true)
+          )
+          .map((b) => ({
+            id: b.id,
+            name: b.name,
+            slug: b.slug || b.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+            code: b.code,
+            address: b.address,
+            contact_number: b.contact_number,
+          })),
+      }))
+      .filter((o) => o.branches.length > 0)
+  },
+
   getPublicRegistrationContext(orgSlug: string, branchSlug: string) {
     const org = state.organizations.find(
       (o) => o.slug.toLowerCase() === orgSlug.trim().toLowerCase() && o.status === 'active'
@@ -1711,6 +1738,7 @@ export const demoStore = {
         email: org.email,
         address: org.address,
         branding_primary_color: settings.branding_primary_color,
+        terms_and_conditions: settings.terms_and_conditions,
       },
       branch: {
         id: branch.id,

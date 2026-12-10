@@ -214,6 +214,7 @@ export interface OrganizationSettings {
   organization_id: string
   branding_primary_color?: string | null
   receipt_footer?: string | null
+  terms_and_conditions?: string | null
   allow_cross_branch_checkin: boolean
   auto_generate_branch_code: boolean
   updated_by?: string | null
