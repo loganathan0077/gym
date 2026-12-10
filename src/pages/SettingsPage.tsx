@@ -184,10 +184,7 @@ export function SettingsPage() {
       } else {
         await organizationService.updateProfile(organization.id, orgPayload)
         await organizationService.upsertSettings(organization.id, {
-          receipt_footer: receiptFooter.trim() || null,
           terms_and_conditions: termsAndConditions.trim() || DEFAULT_TERMS_AND_CONDITIONS,
-          allow_cross_branch_checkin: allowCrossBranchCheckin,
-          updated_by: profile?.id,
         })
       }
 
