@@ -744,11 +744,31 @@ export function PublicRegistrationPage() {
                   {ctx.plans.map((p) => {
                     const selected = p.id === selectedPlanId
                     const discount = Math.max(0, p.original_price - p.selling_price)
+                    const planOffers = (ctx.offers || []).filter(
+                      (o) => isOfferEligibleForPlanAndBranch(o, p, ctx.branch.id).eligible
+                    )
+                    const primaryOffer = planOffers[0] || null
+                    const offerBadge = primaryOffer
+                      ? primaryOffer.offer_type === 'percentage_discount'
+                        ? `${primaryOffer.discount_percentage}% OFF`
+                        : primaryOffer.offer_type === 'fixed_discount'
+                          ? `${formatCurrency(primaryOffer.discount_amount ?? 0)} OFF`
+                          : primaryOffer.offer_type === 'bonus_duration'
+                            ? primaryOffer.bonus_months > 0
+                              ? p.duration_unit === 'months' && primaryOffer.bonus_months === p.duration_value
+                                ? `${p.duration_value}+${primaryOffer.bonus_months} Month${p.duration_value > 1 ? 's' : ''} FREE`
+                                : `${primaryOffer.bonus_months} Extra Month${primaryOffer.bonus_months > 1 ? 's' : ''} FREE`
+                              : `+${primaryOffer.bonus_days ?? 0} Bonus Days`
+                            : 'Buy 1 Get 1'
+                      : null
                     return (
                       <button
                         key={p.id}
                         type="button"
-                        onClick={() => setSelectedPlanId(p.id)}
+                        onClick={() => {
+                          setSelectedPlanId(p.id)
+                          setSelectedOfferId(primaryOffer ? primaryOffer.id : '')
+                        }}
                         className={`rounded-xl border p-4 text-left transition-all ${
                           selected
                             ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
@@ -771,6 +791,11 @@ export function PublicRegistrationPage() {
                             </span>
                           )}
                         </div>
+                        {offerBadge && (
+                          <span className="mt-1.5 inline-block rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                            {offerBadge}
+                          </span>
+                        )}
                         {discount > 0 && (
                           <p className="mt-0.5 text-[11px] font-medium text-emerald-600">
                             Save {formatCurrency(discount)}
