@@ -149,9 +149,12 @@ export function SettingsPage() {
 
   const handleSaveOrgSettings = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!organization) return
     setOrgError(null)
     setOrgMessage(null)
+    if (!organization?.id) {
+      setOrgError('No organization selected. Please create or select an organization first.')
+      return
+    }
 
     if (!name.trim()) {
       setOrgError('Organization / Gym Name is required.')
