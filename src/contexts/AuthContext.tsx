@@ -245,11 +245,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loadSupabaseTenantContext = useCallback(
     async (userProfile: UserProfile, targetOrgId?: string) => {
-      const orgId = targetOrgId || userProfile.organization_id
+      const orgList = await organizationService.listAuthorized().catch(() => [])
+      const orgId = targetOrgId || userProfile.organization_id || orgList[0]?.id
       const ownerOrAdmin = isOwnerOrAdminSlug(userProfile.role?.slug)
 
-      const [orgList, activeOrg, orgSettings, branchList, assignmentsRes] = await Promise.all([
-        organizationService.listAuthorized().catch(() => []),
+      if (!orgId) {
+        setOrganizations(orgList)
+        setOrganization(null)
+        setOrganizationSettings(null)
+        setBranches([])
+        setAssignedBranchIds([])
+        setSelectedBranchId('')
+        return
+      }
+
+      const [activeOrg, orgSettings, branchList, assignmentsRes] = await Promise.all([
         organizationService.getById(orgId).catch(() => null),
         organizationService.getSettings(orgId).catch(() => null),
         supabase
