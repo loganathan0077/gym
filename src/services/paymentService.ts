@@ -9,13 +9,13 @@ import type {
 
 const PAYMENT_SELECT = `
   *,
-  member:members(id, member_code, full_name, mobile, dob, status),
-  membership:memberships(
+  member:gym_members(id, member_code, full_name, mobile, dob, status),
+  membership:gym_memberships(
     id, plan_id, start_date, expiry_date, original_price, discount_amount, final_price, paid_amount, outstanding_balance, payment_status, status,
-    plan:membership_plans(id, name, duration_value, duration_unit)
+    plan:gym_packages(id, name, duration_value, duration_unit)
   ),
-  branch:branches(id, name, code, address, contact_number, email),
-  allocations:payment_allocations(id, organization_id, payment_id, method, amount, reference_id, cash_received, created_at)
+  branch:gym_branches(id, name, code, address, contact_number, email),
+  allocations:gym_payment_allocations(id, organization_id, payment_id, method, amount, reference_id, cash_received, created_at)
 `
 
 export interface CreatePaymentRpcInput {
@@ -67,7 +67,7 @@ export const paymentService = {
   async listMembershipsByMember(memberId: string): Promise<Membership[]> {
     const { data, error } = await supabase
       .from('gym_memberships')
-      .select('*, plan:membership_plans(*), branch:branches(id, name, code, address, contact_number)')
+      .select('*, plan:gym_packages(*), branch:gym_branches(id, name, code, address, contact_number)')
       .eq('member_id', memberId)
       .order('created_at', { ascending: false })
     if (error) throw error
@@ -77,7 +77,7 @@ export const paymentService = {
   async listAllMemberships(organizationId?: string, branchIds?: string[] | null): Promise<Membership[]> {
     let query = supabase
       .from('gym_memberships')
-      .select('*, plan:membership_plans(id, name, duration_value, duration_unit)')
+      .select('*, plan:gym_packages(id, name, duration_value, duration_unit)')
       .order('created_at', { ascending: false })
     if (organizationId) query = query.eq('organization_id', organizationId)
     if (branchIds && branchIds.length > 0) {

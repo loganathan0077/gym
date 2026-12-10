@@ -8,7 +8,7 @@ import { CalendarCheck, LogIn, LogOut, Search } from 'lucide-react'
 
 export function AttendancePage() {
   const { profile, organization, activeBranchFilterIds, isDemoMode } = useAuth()
-  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
+  const orgId = organization?.id || profile?.organization_id || (isDemoMode ? 'demo-org-id' : '')
   const [records, setRecords] = useState<any[]>([])
   const [members, setMembers] = useState<Member[]>([])
   const [search, setSearch] = useState('')

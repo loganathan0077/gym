@@ -76,7 +76,7 @@ export function MembersPage() {
     isDemoMode,
   } = useAuth()
   const navigate = useNavigate()
-  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
+  const orgId = organization?.id || profile?.organization_id || (isDemoMode ? 'demo-org-id' : '')
   const [members, setMembers] = useState<any[]>([])
   const [selectedBranchForMember, setSelectedBranchForMember] = useState<string>('')
   const [loading, setLoading] = useState(true)
@@ -256,7 +256,7 @@ export function MembersPage() {
     }
     const { data } = await supabase
       .from('gym_memberships')
-      .select('*, plan:membership_plans(name)')
+      .select('*, plan:gym_packages(name)')
       .eq('member_id', member.id)
       .order('created_at', { ascending: false })
     setMemberHistory((data || []) as Membership[])

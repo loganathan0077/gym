@@ -19,7 +19,7 @@ type TrainerForm = z.infer<typeof trainerSchema>
 
 export function TrainersPage() {
   const { profile, organization, activeBranchFilterIds, activeBranchForCreate, branches, isDemoMode } = useAuth()
-  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
+  const orgId = organization?.id || profile?.organization_id || (isDemoMode ? 'demo-org-id' : '')
   const [trainers, setTrainers] = useState<any[]>([])
   const [search, setSearch] = useState('')
   const [modalOpen, setModalOpen] = useState(false)

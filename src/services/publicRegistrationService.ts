@@ -164,7 +164,7 @@ export const publicRegistrationService = {
   async list(organizationId: string, branchIds?: string[] | null): Promise<PublicRegistration[]> {
     let query = supabase
       .from('gym_public_registrations')
-      .select('*, branch:branches(id, name, code, slug), plan:membership_plans(id, name)')
+      .select('*, branch:gym_branches(id, name, code, slug), plan:gym_packages(id, name)')
       .eq('organization_id', organizationId)
       .order('created_at', { ascending: false })
     if (branchIds && branchIds.length > 0) {

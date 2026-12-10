@@ -114,7 +114,7 @@ export function ReportsPage() {
     isDemoMode,
   } = useAuth()
 
-  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
+  const orgId = organization?.id || profile?.organization_id || (isDemoMode ? 'demo-org-id' : '')
   const timezone = organization?.timezone || 'Asia/Kolkata'
 
   const canExport = hasPermission('revenue_reports', 'export')

@@ -29,7 +29,7 @@ export function PaymentsPage() {
     hasRole,
     isDemoMode,
   } = useAuth()
-  const orgId = activeOrganization?.id || profile?.organization_id || 'demo-org-id'
+  const orgId = activeOrganization?.id || profile?.organization_id || (isDemoMode ? 'demo-org-id' : '')
   const canCreatePayment = hasPermission('payments', 'create')
   const canAuthorizeAdjustment = canAuthorizePaymentOverrides(hasPermission, hasRole)
 

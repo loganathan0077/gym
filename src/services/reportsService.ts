@@ -92,7 +92,7 @@ export const reportsService = {
             supabase
               .from('gym_memberships')
               .select(
-                '*, member:members(id, member_code, full_name, mobile), plan:membership_plans(id, name), branch:branches(id, name, code)'
+                '*, member:gym_members(id, member_code, full_name, mobile), plan:gym_packages(id, name), branch:gym_branches(id, name, code)'
               )
           )
         : Promise.resolve({ data: [] }),
@@ -104,7 +104,7 @@ export const reportsService = {
             supabase
               .from('gym_payments')
               .select(
-                '*, member:members(id, member_code, full_name, mobile), membership:memberships(id, plan:membership_plans(name)), branch:branches(id, name, code), allocations:payment_allocations(*)'
+                '*, member:gym_members(id, member_code, full_name, mobile), membership:gym_memberships(id, plan:gym_packages(name)), branch:gym_branches(id, name, code), allocations:gym_payment_allocations(*)'
               )
           )
         : Promise.resolve({ data: [] }),
@@ -118,7 +118,7 @@ export const reportsService = {
         ? applyBranch(
             supabase
               .from('gym_attendance')
-              .select('id, branch_id, member_id, check_in_time, check_out_time, recorded_by, member:members(id, member_code, full_name)')
+              .select('id, branch_id, member_id, check_in_time, check_out_time, recorded_by, member:gym_members(id, member_code, full_name)')
           )
         : Promise.resolve({ data: [] }),
       permissions.canViewStaff

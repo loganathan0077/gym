@@ -20,7 +20,7 @@ type ExpenseFormValues = z.infer<typeof expenseSchema>
 
 export function ExpensesPage() {
   const { profile, organization, activeBranchFilterIds, activeBranchForCreate, branches, isDemoMode } = useAuth()
-  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
+  const orgId = organization?.id || profile?.organization_id || (isDemoMode ? 'demo-org-id' : '')
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [modalOpen, setModalOpen] = useState(false)
   const { register, handleSubmit, reset, formState: { isSubmitting } } = useForm<ExpenseFormValues>({

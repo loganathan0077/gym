@@ -72,7 +72,7 @@ export function DashboardPage() {
     isDemoMode,
   } = useAuth()
 
-  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
+  const orgId = organization?.id || profile?.organization_id || (isDemoMode ? 'demo-org-id' : '')
   const canViewRevenue = hasPermission('revenue_reports', 'view')
   const canViewExpenses = hasPermission('expenses', 'view')
   const canViewProfit = hasPermission('profit_reports', 'view')
@@ -115,7 +115,7 @@ export function DashboardPage() {
         applyBranch(
           supabase
             .from('gym_memberships')
-            .select('*, member:members(member_code, full_name, mobile), plan:membership_plans(name)')
+            .select('*, member:gym_members(member_code, full_name, mobile), plan:gym_packages(name)')
         ),
         canViewPayments || canViewRevenue
           ? applyBranch(supabase.from('gym_payments').select('*'))

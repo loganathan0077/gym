@@ -24,7 +24,7 @@ type PackageFormValues = z.infer<typeof packageSchema>
 
 export function PackagesPage() {
   const { profile, organization, activeBranchFilterIds, hasPermission, isDemoMode } = useAuth()
-  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
+  const orgId = organization?.id || profile?.organization_id || (isDemoMode ? 'demo-org-id' : '')
   const [plans, setPlans] = useState<MembershipPlan[]>([])
   const [offers, setOffers] = useState<Offer[]>([])
   const [loading, setLoading] = useState(true)

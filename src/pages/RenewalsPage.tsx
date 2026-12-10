@@ -10,7 +10,7 @@ import { RefreshCw, RotateCw } from 'lucide-react'
 export function RenewalsPage() {
   const { profile, organization, activeBranchFilterIds, hasPermission, isDemoMode } = useAuth()
   const navigate = useNavigate()
-  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
+  const orgId = organization?.id || profile?.organization_id || (isDemoMode ? 'demo-org-id' : '')
   const canRenew = hasPermission('memberships', 'create')
   const [tab, setTab] = useState<'upcoming' | 'expired'>('upcoming')
   const [memberships, setMemberships] = useState<Membership[]>([])
@@ -24,7 +24,7 @@ export function RenewalsPage() {
     }
     let query = supabase
       .from('gym_memberships')
-      .select('*, member:members(member_code, full_name, mobile), plan:membership_plans(name)')
+      .select('*, member:gym_members(member_code, full_name, mobile), plan:gym_packages(name)')
       .eq('organization_id', orgId)
       .order('expiry_date', { ascending: true })
     if (activeBranchFilterIds && activeBranchFilterIds.length > 0) {

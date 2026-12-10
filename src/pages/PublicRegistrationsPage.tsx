@@ -27,7 +27,7 @@ export function PublicRegistrationsPage() {
     isDemoMode,
   } = useAuth()
   const navigate = useNavigate()
-  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
+  const orgId = organization?.id || profile?.organization_id || (isDemoMode ? 'demo-org-id' : '')
   const canEdit = hasPermission('members', 'edit') || hasPermission('members', 'create')
   const canViewSensitive = hasRole([
     'platform_super_admin',

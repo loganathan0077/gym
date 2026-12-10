@@ -35,7 +35,7 @@ export function BranchManagementPanel() {
     refreshTenantContext,
   } = useAuth()
 
-  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
+  const orgId = organization?.id || profile?.organization_id || (isDemoMode ? 'demo-org-id' : '')
   const [branches, setBranches] = useState<Branch[]>([])
   const [managers, setManagers] = useState<UserProfile[]>([])
   const [loading, setLoading] = useState(true)

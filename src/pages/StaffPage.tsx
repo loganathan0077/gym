@@ -20,7 +20,7 @@ type StaffForm = z.infer<typeof staffSchema>
 
 export function StaffPage() {
   const { profile, organization, activeBranchFilterIds, activeBranchForCreate, branches, isDemoMode } = useAuth()
-  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
+  const orgId = organization?.id || profile?.organization_id || (isDemoMode ? 'demo-org-id' : '')
   const [staff, setStaff] = useState<any[]>([])
   const [modalOpen, setModalOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)

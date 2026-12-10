@@ -58,7 +58,7 @@ export function MembershipsPage() {
     activeBranchFilterIds,
     isDemoMode,
   } = useAuth()
-  const orgId = organization?.id || profile?.organization_id || 'demo-org-id'
+  const orgId = organization?.id || profile?.organization_id || (isDemoMode ? 'demo-org-id' : '')
   const [searchParams] = useSearchParams()
   const preselectedMemberId = searchParams.get('memberId')
   const isRenewalMode = searchParams.get('mode') === 'renew'
@@ -112,7 +112,7 @@ export function MembershipsPage() {
       }
       let mshipQuery = supabase
         .from('gym_memberships')
-        .select('*, member:members(member_code, full_name, mobile), plan:membership_plans(name)')
+        .select('*, member:gym_members(member_code, full_name, mobile), plan:gym_packages(name)')
         .eq('organization_id', orgId)
         .order('created_at', { ascending: false })
       if (activeBranchFilterIds && activeBranchFilterIds.length > 0) {
@@ -368,7 +368,7 @@ export function MembershipsPage() {
           status: 'active',
           created_by: profile?.id,
         })
-        .select('*, member:members(member_code, full_name, mobile), plan:membership_plans(name)')
+        .select('*, member:gym_members(member_code, full_name, mobile), plan:gym_packages(name)')
         .single()
 
       if (mErr) throw mErr
