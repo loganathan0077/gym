@@ -112,6 +112,8 @@ export interface PublicRegistration {
   health_consent: boolean
   plan_id?: string | null
   plan_name?: string | null
+  offer_id?: string | null
+  offer_name?: string | null
   start_date: string
   expiry_date?: string | null
   original_price: number
@@ -176,12 +178,17 @@ export interface Offer {
   organization_id: string
   branch_id: string | null
   name: string
+  code?: string | null
+  description?: string | null
   offer_type: OfferType
   applicable_plan_ids?: string[] | null
+  applicable_branch_ids?: string[] | null
   discount_percentage: number
   discount_amount: number
   bonus_days: number
   bonus_months: number
+  min_duration_days?: number
+  max_discount_amount?: number | null
   start_date: string
   end_date: string
   usage_limit?: number | null

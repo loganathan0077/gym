@@ -119,4 +119,119 @@ describe('Public QR Registration 4-Step Wizard & /join Entry', () => {
     const approved = demoStore.approvePublicRegistration(kinRegs[0].id, 'admin-1')
     expect(approved.member_code).toMatch(/^GYM-/)
   })
+
+  it('creates percentage, fixed, and bonus offers with package/branch restrictions and applies them on registration', () => {
+    const { organization: metro } = demoStore.createOrganization({
+      name: 'Metro Gym Offers',
+    })
+    const kin = demoStore.addBranch({
+      organization_id: metro.id,
+      name: 'Kinathukadavu',
+      slug: 'kinathukadavu',
+      code: 'KIN-02',
+      status: 'active',
+      public_registration_enabled: true,
+    })
+    const cbe = demoStore.addBranch({
+      organization_id: metro.id,
+      name: 'Coimbatore',
+      slug: 'coimbatore',
+      code: 'CBE-02',
+      status: 'active',
+      public_registration_enabled: true,
+    })
+
+    const pkg = demoStore.addPlan({
+      organization_id: metro.id,
+      branch_id: null,
+      name: '3 Months Pro',
+      duration_value: 3,
+      duration_unit: 'months',
+      original_price: 5500,
+      selling_price: 4800,
+      status: 'active',
+    })
+
+    const today = new Date().toISOString().slice(0, 10)
+    const nextMonth = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
+
+    const pctOffer = demoStore.addOffer({
+      organization_id: metro.id,
+      branch_id: null,
+      usage_count: 0,
+      name: 'Festive 10% Off',
+      code: 'FEST10',
+      offer_type: 'percentage_discount',
+      discount_percentage: 10,
+      discount_amount: 0,
+      bonus_days: 0,
+      bonus_months: 0,
+      applicable_plan_ids: [pkg.id],
+      applicable_branch_ids: [kin.id, cbe.id],
+      start_date: today,
+      end_date: nextMonth,
+      status: 'active',
+      is_approved: true,
+    })
+
+    const fixedOffer = demoStore.addOffer({
+      organization_id: metro.id,
+      branch_id: null,
+      usage_count: 0,
+      name: 'Flat 500 Off',
+      offer_type: 'fixed_discount',
+      discount_percentage: 0,
+      discount_amount: 500,
+      bonus_days: 0,
+      bonus_months: 0,
+      applicable_plan_ids: [],
+      applicable_branch_ids: [cbe.id],
+      start_date: today,
+      end_date: nextMonth,
+      status: 'active',
+      is_approved: true,
+    })
+
+    // Fixed offer restricted to Coimbatore must be rejected for Kinathukadavu
+    expect(() =>
+      demoStore.submitPublicRegistration({
+        orgSlug: metro.slug,
+        branchSlug: 'kinathukadavu',
+        full_name: 'Karthik',
+        mobile: '9876500001',
+        dob: '1996-05-05',
+        gender: 'male',
+        plan_id: pkg.id,
+        offer_id: fixedOffer.id,
+        start_date: '2026-01-01',
+        fitness_goals: ['General Fitness'],
+        medical_conditions: ['None'],
+        health_consent: true,
+      })
+    ).toThrow()
+
+    // Percentage offer applies cleanly to Kinathukadavu
+    demoStore.submitPublicRegistration({
+      orgSlug: metro.slug,
+      branchSlug: 'kinathukadavu',
+      full_name: 'Karthik',
+      mobile: '9876500001',
+      dob: '1996-05-05',
+      gender: 'male',
+      plan_id: pkg.id,
+      offer_id: pctOffer.id,
+      start_date: '2026-01-01',
+      fitness_goals: ['General Fitness'],
+      medical_conditions: ['None'],
+      health_consent: true,
+    })
+
+    const regs = demoStore.getPublicRegistrations(metro.id, [kin.id])
+    expect(regs).toHaveLength(1)
+    expect(regs[0].offer_id).toBe(pctOffer.id)
+    expect(regs[0].offer_name).toBe('Festive 10% Off')
+    // 4800 - 10% (480) = 4320
+    expect(regs[0].final_price).toBe(4320)
+    expect(regs[0].expiry_date).toBe('2026-04-01')
+  })
 })

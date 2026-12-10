@@ -8,7 +8,7 @@ import {
   validateMixedAllocations,
 } from '@/lib/payment-utils'
 import { generateBranchCode } from '@/services/branchService'
-import { calculateMembershipDetails } from '@/lib/membership-utils'
+import { calculateMembershipDetails, isOfferEligibleForPlanAndBranch } from '@/lib/membership-utils'
 import type {
   AllocationMethod,
   AuditLog,
@@ -1203,6 +1203,18 @@ export const demoStore = {
     return created
   },
 
+  updateOffer(id: string, patch: Partial<Offer>): Offer {
+    let updated: Offer | undefined
+    state.offers = state.offers.map((o) => {
+      if (o.id !== id) return o
+      updated = { ...o, ...patch }
+      return updated
+    })
+    if (!updated) throw new Error('Offer not found')
+    emit()
+    return updated
+  },
+
   // Staff & Trainers
   getStaff(orgId?: string, allowedBranchIds?: string[] | null): DemoStaffRecord[] {
     return state.staff.filter((s) =>
@@ -1728,6 +1740,17 @@ export const demoStore = {
     const plans = state.plans.filter(
       (p) => p.organization_id === org.id && p.status === 'active' && (!p.branch_id || p.branch_id === branch.id)
     )
+    const todayStr = new Date().toISOString().slice(0, 10)
+    const offers = state.offers.filter(
+      (o) =>
+        o.organization_id === org.id &&
+        o.status === 'active' &&
+        o.start_date <= todayStr &&
+        o.end_date >= todayStr &&
+        (!o.applicable_branch_ids ||
+          o.applicable_branch_ids.length === 0 ||
+          o.applicable_branch_ids.includes(branch.id))
+    )
     return {
       organization: {
         id: org.id,
@@ -1750,6 +1773,7 @@ export const demoStore = {
         public_registration_enabled: branch.public_registration_enabled ?? true,
       },
       plans,
+      offers,
     }
   },
 
@@ -1761,6 +1785,7 @@ export const demoStore = {
     dob: string
     gender: 'male' | 'female' | 'other'
     plan_id: string
+    offer_id?: string
     start_date: string
     email?: string
     emergency_contact?: string
@@ -1797,7 +1822,17 @@ export const demoStore = {
     const plan = ctx.plans.find((p) => p.id === input.plan_id)
     if (!plan) throw new Error('Selected package is not available')
 
-    const calc = calculateMembershipDetails(input.start_date, plan)
+    let selectedOffer: Offer | undefined
+    if (input.offer_id) {
+      selectedOffer = ctx.offers.find((o) => o.id === input.offer_id)
+      if (!selectedOffer) throw new Error('Selected offer is not available or expired')
+      const eligibility = isOfferEligibleForPlanAndBranch(selectedOffer, plan, ctx.branch.id)
+      if (!eligibility.eligible) {
+        throw new Error(eligibility.reason || 'Selected offer is not eligible for this package')
+      }
+    }
+
+    const calc = calculateMembershipDetails(input.start_date, plan, selectedOffer)
     const appCode = `APP-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${makeId('app').slice(0, 6).toUpperCase()}`
     const created: PublicRegistration = {
       id: makeId('preg'),
@@ -1825,11 +1860,13 @@ export const demoStore = {
       health_consent: input.health_consent,
       plan_id: plan.id,
       plan_name: plan.name,
+      offer_id: selectedOffer?.id || null,
+      offer_name: selectedOffer?.name || null,
       start_date: calc.startDate,
       expiry_date: calc.expiryDate,
       original_price: plan.original_price,
-      discount_amount: Math.max(0, roundCurrency(plan.original_price - plan.selling_price)),
-      final_price: plan.selling_price,
+      discount_amount: roundCurrency(Math.max(0, plan.original_price - plan.selling_price) + calc.discountAmount),
+      final_price: calc.finalPrice,
       status: 'pending',
       created_at: new Date().toISOString(),
       plan,

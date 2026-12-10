@@ -6,6 +6,49 @@ import type { MembershipPlan, Offer } from '@/types/database'
  * Example: Start Date 2026-12-01 + 3 Months + 15 Bonus Days => 2027-03-16 (or 15-03-2027 inclusive).
  * We define expiry-day inclusivity consistently: expiry_date is the last valid day.
  */
+export function getPlanDurationInDays(
+  plan: Pick<MembershipPlan, 'duration_value' | 'duration_unit'>
+): number {
+  if (plan.duration_unit === 'days') return plan.duration_value
+  if (plan.duration_unit === 'years') return plan.duration_value * 365
+  return plan.duration_value * 30
+}
+
+export function isOfferEligibleForPlanAndBranch(
+  offer: Offer,
+  plan: Pick<MembershipPlan, 'id' | 'duration_value' | 'duration_unit'>,
+  branchId: string,
+  todayStr: string = format(new Date(), 'yyyy-MM-dd')
+): { eligible: boolean; reason?: string } {
+  if (offer.status !== 'active' || !offer.is_approved) {
+    return { eligible: false, reason: 'Offer is inactive or unapproved' }
+  }
+  if (todayStr < offer.start_date || todayStr > offer.end_date) {
+    return { eligible: false, reason: 'Offer is expired or not yet active' }
+  }
+  if (
+    offer.applicable_plan_ids &&
+    offer.applicable_plan_ids.length > 0 &&
+    !offer.applicable_plan_ids.includes(plan.id)
+  ) {
+    return { eligible: false, reason: 'Offer does not apply to this package' }
+  }
+  if (
+    offer.applicable_branch_ids &&
+    offer.applicable_branch_ids.length > 0 &&
+    !offer.applicable_branch_ids.includes(branchId)
+  ) {
+    return { eligible: false, reason: 'Offer is not valid for this branch' }
+  }
+  if (offer.min_duration_days && getPlanDurationInDays(plan) < offer.min_duration_days) {
+    return {
+      eligible: false,
+      reason: `Requires minimum ${offer.min_duration_days} days membership`,
+    }
+  }
+  return { eligible: true }
+}
+
 export function calculateMembershipDetails(
   startDateStr: string,
   plan: Pick<MembershipPlan, 'duration_value' | 'duration_unit' | 'selling_price'>,
@@ -16,6 +59,7 @@ export function calculateMembershipDetails(
     | 'discount_amount'
     | 'bonus_days'
     | 'bonus_months'
+    | 'max_discount_amount'
   > | null
 ) {
   const startDate = parseISO(startDateStr)
@@ -54,6 +98,11 @@ export function calculateMembershipDetails(
       }
     }
   }
+
+  if (offer?.max_discount_amount && offer.max_discount_amount > 0) {
+    discountAmount = Math.min(discountAmount, offer.max_discount_amount)
+  }
+  discountAmount = Math.min(plan.selling_price, discountAmount)
 
   if (bonusMonths > 0) {
     expiryDate = addMonths(expiryDate, bonusMonths)

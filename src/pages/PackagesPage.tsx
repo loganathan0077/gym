@@ -7,6 +7,7 @@ import { demoStore } from '@/lib/demoStore'
 import { packageService } from '@/services/packageService'
 import type { MembershipPlan } from '@/types/database'
 import { Package, Plus, Edit2, Trash2, X } from 'lucide-react'
+import { OffersManagementPanel } from '@/components/OffersManagementPanel'
 
 const packageSchema = z.object({
   name: z.string().min(2, 'Package name is required'),
@@ -232,6 +233,10 @@ export function PackagesPage() {
           </div>
         </div>
       )}
+
+      <div className="pt-4 border-t border-border">
+        <OffersManagementPanel compactHeader />
+      </div>
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { supabase, isSupabaseConfigured } from '@/lib/supabase'
 import { demoStore } from '@/lib/demoStore'
-import type { MembershipPlan, PublicRegistration } from '@/types/database'
+import type { MembershipPlan, Offer, PublicRegistration } from '@/types/database'
 
 export const DEFAULT_TERMS_AND_CONDITIONS = `1. The customer confirms that all submitted information is accurate.
 2. Membership is governed by the selected package and its validity.
@@ -46,6 +46,7 @@ export interface PublicRegistrationContext {
     public_registration_enabled: boolean
   }
   plans: MembershipPlan[]
+  offers?: Offer[]
 }
 
 export interface SubmitPublicRegistrationInput {
@@ -56,6 +57,7 @@ export interface SubmitPublicRegistrationInput {
   dob: string
   gender: 'male' | 'female' | 'other'
   plan_id: string
+  offer_id?: string
   start_date: string
   email?: string
   emergency_contact?: string
@@ -131,6 +133,7 @@ export const publicRegistrationService = {
       p_dob: input.dob,
       p_gender: input.gender,
       p_plan_id: input.plan_id,
+      p_offer_id: input.offer_id || null,
       p_start_date: input.start_date,
       p_email: input.email || null,
       p_emergency_contact: input.emergency_contact || null,

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { calculateMembershipDetails } from '@/lib/membership-utils'
+import { calculateMembershipDetails, isOfferEligibleForPlanAndBranch } from '@/lib/membership-utils'
 import { formatCurrency, getTodayLocalDate } from '@/lib/payment-utils'
 import {
   DEFAULT_TERMS_AND_CONDITIONS,
@@ -89,6 +89,7 @@ export function PublicRegistrationPage() {
 
   // Step 3: Membership Selection
   const [selectedPlanId, setSelectedPlanId] = useState('')
+  const [selectedOfferId, setSelectedOfferId] = useState('')
   const [startDate, setStartDate] = useState(getTodayLocalDate)
 
   // Step 4: Terms & Conditions
@@ -156,10 +157,20 @@ export function PublicRegistrationPage() {
     [ctx, selectedPlanId]
   )
 
+  const eligibleOffers = useMemo(() => {
+    if (!ctx?.offers || !selectedPlan) return []
+    return ctx.offers.filter((o) => isOfferEligibleForPlanAndBranch(o, selectedPlan, ctx.branch.id).eligible)
+  }, [ctx, selectedPlan])
+
+  const selectedOffer = useMemo(
+    () => eligibleOffers.find((o) => o.id === selectedOfferId) || null,
+    [eligibleOffers, selectedOfferId]
+  )
+
   const calculation = useMemo(() => {
     if (!selectedPlan) return null
-    return calculateMembershipDetails(startDate, selectedPlan)
-  }, [selectedPlan, startDate])
+    return calculateMembershipDetails(startDate, selectedPlan, selectedOffer)
+  }, [selectedPlan, startDate, selectedOffer])
 
   const toggleItem = (list: string[], setList: (v: string[]) => void, value: string) => {
     setList(list.includes(value) ? list.filter((i) => i !== value) : [...list, value])
@@ -243,6 +254,7 @@ export function PublicRegistrationPage() {
         dob,
         gender,
         plan_id: selectedPlanId,
+        offer_id: selectedOffer?.id || undefined,
         start_date: startDate,
         email: email.trim() || undefined,
         emergency_contact: emergencyContact.trim() || undefined,
@@ -784,12 +796,66 @@ export function PublicRegistrationPage() {
                     className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm"
                   />
                 </div>
+                {selectedPlan && eligibleOffers.length > 0 && (
+                  <div className="space-y-2 pt-2">
+                    <label className="block text-xs font-medium text-foreground">
+                      Available Offers (Optional)
+                    </label>
+                    <div className="space-y-2">
+                      {eligibleOffers.map((offer) => {
+                        const isSelected = selectedOfferId === offer.id
+                        return (
+                          <button
+                            key={offer.id}
+                            type="button"
+                            onClick={() => setSelectedOfferId(isSelected ? '' : offer.id)}
+                            className={`w-full text-left rounded-xl border p-3 transition-all ${
+                              isSelected
+                                ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                                : 'border-border hover:border-primary/40'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-foreground">{offer.name}</span>
+                              <span className="text-xs font-bold text-emerald-600">
+                                {offer.offer_type === 'percentage_discount'
+                                  ? `${offer.discount_percentage}% OFF`
+                                  : offer.offer_type === 'fixed_discount'
+                                    ? `${formatCurrency(offer.discount_amount ?? 0)} OFF`
+                                    : offer.offer_type === 'bonus_duration'
+                                      ? `+${offer.bonus_days ?? 0} Bonus Days`
+                                      : 'Buy 1 Get 1'}
+                              </span>
+                            </div>
+                            {offer.description && (
+                              <p className="text-[11px] text-muted-foreground mt-0.5">{offer.description}</p>
+                            )}
+                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                              Valid till {offer.end_date}
+                            </p>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {calculation && selectedPlan && (
                   <div className="rounded-xl border border-border bg-muted/30 p-3 text-xs space-y-1">
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Selected Package:</span>
                       <span className="font-semibold">{selectedPlan.name}</span>
                     </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Original Package Price:</span>
+                      <span>{formatCurrency(selectedPlan.selling_price)}</span>
+                    </div>
+                    {calculation.discountAmount > 0 && (
+                      <div className="flex justify-between text-emerald-600">
+                        <span>Less: Offer Discount ({selectedOffer?.name}):</span>
+                        <span>-{formatCurrency(calculation.discountAmount)}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Calculated Expiry Date:</span>
                       <span className="font-semibold">{calculation.expiryDate}</span>
