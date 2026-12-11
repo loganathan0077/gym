@@ -25,4 +25,25 @@ export const expenseService = {
     if (error) throw error
     return data as Expense
   },
+
+  async update(id: string, organizationId: string, payload: Partial<Expense>) {
+    const { data, error } = await supabase
+      .from('gym_expenses')
+      .update(payload)
+      .eq('id', id)
+      .eq('organization_id', organizationId)
+      .select()
+      .single()
+    if (error) throw error
+    return data as Expense
+  },
+
+  async remove(id: string, organizationId: string) {
+    const { error } = await supabase
+      .from('gym_expenses')
+      .delete()
+      .eq('id', id)
+      .eq('organization_id', organizationId)
+    if (error) throw error
+  },
 }
