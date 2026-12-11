@@ -118,7 +118,7 @@ export const reportsService = {
         ? applyBranch(
             supabase
               .from('gym_attendance')
-              .select('id, branch_id, member_id, check_in_time, check_out_time, recorded_by, member:gym_members(id, member_code, full_name)')
+              .select('id, branch_id, member_id, check_in_at, check_out_at, recorded_by, member:gym_members(id, member_code, full_name)')
           )
         : Promise.resolve({ data: [] }),
       permissions.canViewStaff

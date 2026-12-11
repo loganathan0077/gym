@@ -11,11 +11,11 @@ const PAYMENT_SELECT = `
   *,
   member:gym_members(id, member_code, full_name, mobile, dob, status),
   membership:gym_memberships(
-    id, plan_id, start_date, expiry_date, original_price, discount_amount, final_price, paid_amount, outstanding_balance, payment_status, status,
+    id, package_id, start_date, expiry_date, original_amount, discount_amount, final_amount, paid_amount, outstanding_balance, payment_status, status,
     plan:gym_packages(id, name, duration_value, duration_unit)
   ),
   branch:gym_branches(id, name, code, address, contact_number, email),
-  allocations:gym_payment_allocations(id, organization_id, payment_id, method, amount, reference_id, cash_received, created_at)
+  allocations:gym_payment_allocations(id, organization_id, branch_id, payment_id, method, amount, reference_id, created_at)
 `
 
 export interface CreatePaymentRpcInput {
