@@ -43,6 +43,8 @@ interface AddPaymentModalProps {
   members: Member[]
   allMemberships: Membership[]
   existingPayments: Payment[]
+  initialMember?: Member
+  initialMembershipId?: string
   onClose: () => void
   onPaymentSaved: (payment: Payment) => void
 }
@@ -75,6 +77,8 @@ export function AddPaymentModal({
   members,
   allMemberships,
   existingPayments,
+  initialMember,
+  initialMembershipId,
   onClose,
   onPaymentSaved,
 }: AddPaymentModalProps) {
@@ -82,10 +86,10 @@ export function AddPaymentModal({
   const canAuthorizeOverride = canAuthorizePaymentOverrides(hasPermission, hasRole)
 
   const [memberQuery, setMemberQuery] = useState('')
-  const [selectedMember, setSelectedMember] = useState<Member | null>(null)
+  const [selectedMember, setSelectedMember] = useState<Member | null>(initialMember || null)
   const [memberMemberships, setMemberMemberships] = useState<Membership[]>([])
   const [loadingMemberships, setLoadingMemberships] = useState(false)
-  const [selectedMembershipId, setSelectedMembershipId] = useState<string>('')
+  const [selectedMembershipId, setSelectedMembershipId] = useState<string>(initialMembershipId || '')
 
   const [paymentAmount, setPaymentAmount] = useState<string>('')
   const [paymentDate, setPaymentDate] = useState<string>(getTodayLocalDate)

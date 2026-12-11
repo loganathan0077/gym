@@ -8,10 +8,12 @@ import { demoStore } from '@/lib/demoStore'
 import { supabase } from '@/lib/supabase'
 import { memberService } from '@/services/memberService'
 import { maskAadhaar } from '@/lib/payment-utils'
-import type { Member, Membership } from '@/types/database'
+import type { Member, Membership, Payment } from '@/types/database'
 import { Plus, Search, IdCard, X, Eye, CreditCard, Edit2, Printer } from 'lucide-react'
 import { differenceInYears, parseISO } from 'date-fns'
 import { PrintableJoiningForm } from '@/components/PrintableJoiningForm'
+import { AddPaymentModal } from '@/components/AddPaymentModal'
+import { PrintablePaymentReceipt } from '@/components/PrintablePaymentReceipt'
 
 const MEDICAL_CONDITIONS = [
   'Diabetes',
@@ -93,6 +95,8 @@ export function MembersPage() {
   const [memberHistory, setMemberHistory] = useState<Membership[]>([])
   const [printData, setPrintData] = useState<{ member: any; branch?: any; membership?: any; payment?: any } | null>(null)
   const [submitMode, setSubmitMode] = useState<'save' | 'save_and_membership'>('save')
+  const [collectTarget, setCollectTarget] = useState<{ member: Member; membership: any } | null>(null)
+  const [receiptPayment, setReceiptPayment] = useState<Payment | null>(null)
 
   const canViewSensitive = hasRole([
     'platform_super_admin',
@@ -568,7 +572,7 @@ export function MembersPage() {
                   </button>
                   {latestMs && balanceDue > 0 && (
                     <button
-                      onClick={() => navigate(`/payments?memberId=${member.id}&membershipId=${latestMs.id}`)}
+                      onClick={() => setCollectTarget({ member, membership: latestMs })}
                       className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-700"
                     >
                       Collect Payment
@@ -877,6 +881,30 @@ export function MembersPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {collectTarget && (
+        <AddPaymentModal
+          members={members}
+          allMemberships={allMemberships}
+          existingPayments={allPayments}
+          initialMember={collectTarget.member}
+          initialMembershipId={collectTarget.membership.id}
+          onClose={() => setCollectTarget(null)}
+          onPaymentSaved={(payment) => {
+            setCollectTarget(null)
+            setReceiptPayment(payment)
+            void loadMembers()
+          }}
+        />
+      )}
+
+      {receiptPayment && (
+        <PrintablePaymentReceipt
+          payment={receiptPayment}
+          organization={organization}
+          onClose={() => setReceiptPayment(null)}
+        />
       )}
     </div>
   )
