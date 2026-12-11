@@ -45,11 +45,20 @@ export function ExpensesPage() {
       reset()
       return
     }
+    const targetBranchId = activeBranchForCreate || branches[0]?.id
+    if (!targetBranchId) return
     const created = await expenseService.create({
-      ...values,
       organization_id: orgId,
-      branch_id: branchId,
-    })
+      branch_id: targetBranchId,
+      category: values.category_name,
+      amount: values.amount,
+      expense_date: values.expense_date,
+      description:
+        [values.description?.trim(), values.payment_method ? `Method: ${values.payment_method}` : '']
+          .filter(Boolean)
+          .join(' | ') || undefined,
+      recorded_by: profile?.id || undefined,
+    } as any)
     setExpenses((prev) => [created, ...prev])
     setModalOpen(false)
     reset()
