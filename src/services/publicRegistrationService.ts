@@ -139,7 +139,9 @@ export const publicRegistrationService = {
       p_emergency_contact: input.emergency_contact || null,
       p_address: input.address || null,
       p_pin_code: input.pin_code || null,
-      p_aadhaar_number: input.aadhaar_number || null,
+      p_aadhaar_last4: input.aadhaar_number
+        ? input.aadhaar_number.replace(/\D/g, '').slice(-4) || null
+        : null,
       p_blood_group: input.blood_group || null,
       p_current_weight: input.current_weight ?? null,
       p_height: input.height ?? null,
@@ -150,6 +152,7 @@ export const publicRegistrationService = {
       p_allergies: input.allergies || null,
       p_notes: input.notes || null,
       p_health_consent: input.health_consent,
+      p_terms_accepted: true,
     })
     if (error) throw error
     return data as {
