@@ -179,7 +179,7 @@ export const publicRegistrationService = {
   },
 
   async approve(registrationId: string) {
-    const { data, error } = await supabase.rpc('approve_public_registration', {
+    const { data, error } = await supabase.rpc('gym_approve_public_registration', {
       p_registration_id: registrationId,
     })
     if (error) throw error
@@ -187,14 +187,10 @@ export const publicRegistrationService = {
   },
 
   async reject(registrationId: string, reason: string) {
-    const { error } = await supabase
-      .from('gym_public_registrations')
-      .update({
-        status: 'rejected',
-        rejection_reason: reason,
-        reviewed_at: new Date().toISOString(),
-      })
-      .eq('id', registrationId)
+    const { error } = await supabase.rpc('gym_reject_public_registration', {
+      p_registration_id: registrationId,
+      p_reason: reason || null,
+    })
     if (error) throw error
   },
 
