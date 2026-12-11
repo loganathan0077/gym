@@ -1,10 +1,9 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { AuthProvider, useAuth } from '@/contexts/AuthContext'
+import { AuthProvider } from '@/contexts/AuthContext'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { LoginPage } from '@/pages/LoginPage'
 import { DashboardPage } from '@/pages/DashboardPage'
-import { SuperAdminDashboardPage } from '@/pages/SuperAdminDashboardPage'
 import { OrganizationsPage } from '@/pages/OrganizationsPage'
 import { MembersPage } from '@/pages/MembersPage'
 import { MembershipsPage } from '@/pages/MembershipsPage'
@@ -26,10 +25,6 @@ import { PublicRegistrationPage } from '@/pages/PublicRegistrationPage'
 import { PublicRegistrationsPage } from '@/pages/PublicRegistrationsPage'
 
 function HomeRoute() {
-  const { profile } = useAuth()
-  if (profile?.role?.slug === 'platform_super_admin') {
-    return <SuperAdminDashboardPage />
-  }
   return <DashboardPage />
 }
 

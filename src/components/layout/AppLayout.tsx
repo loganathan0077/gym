@@ -42,7 +42,6 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', to: '/', icon: LayoutDashboard, module: 'dashboard' },
-  { label: 'Organizations', to: '/organizations', icon: Building2, module: 'organizations' },
   { label: 'Members', to: '/members', icon: Users, module: 'members' },
   { label: 'Public Registrations', to: '/public-registrations', icon: ClipboardList, module: 'members' },
   { label: 'Memberships', to: '/memberships', icon: CreditCard, module: 'memberships' },
