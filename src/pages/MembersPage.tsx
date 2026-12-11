@@ -291,10 +291,14 @@ export function MembersPage() {
       allergies: data.health_consent ? data.allergies || null : null,
       health_consent: data.health_consent,
       fitness_goals: data.fitness_goals,
-      fitness_experience: data.fitness_experience,
-      preferred_workout_time: data.preferred_workout_time,
-      fitness_expectations: data.fitness_expectations || null,
-      notes: data.notes || null,
+      notes: [
+        data.notes?.trim(),
+        data.fitness_experience ? `Experience: ${data.fitness_experience}` : '',
+        data.preferred_workout_time ? `Preferred Time: ${data.preferred_workout_time}` : '',
+        data.fitness_expectations?.trim() ? `Expectations: ${data.fitness_expectations.trim()}` : '',
+      ]
+        .filter(Boolean)
+        .join(' | ') || null,
     }
 
     const targetBranchId = editingMember
@@ -346,9 +350,7 @@ export function MembersPage() {
           branch_id: targetBranchId,
           member_code: nextCode,
           ...payload,
-          joining_date: today,
           status: 'active',
-          created_by: profile?.id,
         })
         .select()
         .single()
