@@ -102,10 +102,11 @@ export function PaymentsPage() {
     return payments.filter((p) => {
       const matchesSearch =
         !q ||
-        p.transaction_code.toLowerCase().includes(q) ||
+        ((p as any).receipt_number || p.transaction_code || '').toLowerCase().includes(q) ||
         (p.member?.full_name || '').toLowerCase().includes(q) ||
         (p.member?.member_code || '').toLowerCase().includes(q) ||
-        (p.member?.mobile || '').includes(q)
+        (p.member?.mobile || '').includes(q) ||
+        (p.membership?.plan?.name || '').toLowerCase().includes(q)
 
       const paymentDay = (p.payment_date || '').slice(0, 10)
       const matchesFrom = !dateFrom || paymentDay >= dateFrom
