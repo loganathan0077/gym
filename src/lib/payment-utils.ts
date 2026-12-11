@@ -96,7 +96,7 @@ export function calculateMembershipBalances(
   membership: Pick<Membership, 'final_price' | 'paid_amount'>,
   successfulPaymentsTotal?: number
 ) {
-  const finalPrice = roundCurrency(Number(membership.final_price || 0))
+  const finalPrice = roundCurrency(Number((membership as any).final_amount ?? membership.final_price ?? 0))
   const paidAmount = roundCurrency(
     successfulPaymentsTotal !== undefined ? successfulPaymentsTotal : Number(membership.paid_amount || 0)
   )

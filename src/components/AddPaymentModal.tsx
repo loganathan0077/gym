@@ -672,7 +672,7 @@ export function AddPaymentModal({
                         <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-border pt-2.5 text-xs">
                           <div className="flex justify-between">
                             <span className="text-muted-foreground">Original:</span>
-                            <span>{formatCurrency(ms.original_price)}</span>
+                            <span>{formatCurrency((ms as any).original_amount ?? ms.original_price ?? 0)}</span>
                           </div>
                           <div className="flex justify-between">
                             <span className="text-muted-foreground">Discount:</span>
@@ -1030,7 +1030,7 @@ export function AddPaymentModal({
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Original Amount</span>
-                    <span>{formatCurrency(selectedMembership.original_price)}</span>
+                    <span>{formatCurrency((selectedMembership as any).original_amount ?? selectedMembership.original_price ?? 0)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Discount</span>
