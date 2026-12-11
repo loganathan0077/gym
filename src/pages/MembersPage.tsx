@@ -277,7 +277,9 @@ export function MembersPage() {
       dob: data.dob,
       gender: data.gender,
       email: data.email || null,
-      aadhaar_number: data.aadhaar_number || null,
+      aadhaar_last4: data.aadhaar_number
+        ? data.aadhaar_number.replace(/\D/g, '').slice(-4) || null
+        : null,
       address: data.address || null,
       emergency_contact: data.emergency_contact,
       blood_group: data.blood_group || null,
