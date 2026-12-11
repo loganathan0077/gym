@@ -101,7 +101,7 @@ export function SettingsPage() {
     }
     if (!organization?.id) return
     supabase
-      .from('audit_logs')
+      .from('gym_audit_logs')
       .select('*')
       .eq('organization_id', organization.id)
       .order('created_at', { ascending: false })

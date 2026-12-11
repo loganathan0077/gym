@@ -432,7 +432,7 @@ export function MembershipsPage() {
       }
 
       // Audit log for renewal/activation
-      await supabase.from('audit_logs').insert({
+      await supabase.from('gym_audit_logs').insert({
         organization_id: orgId,
         branch_id: selectedMember.branch_id,
         user_id: profile?.id,

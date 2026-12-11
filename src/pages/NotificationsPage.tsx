@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
-import { supabase } from '@/lib/supabase'
 import { Bell, CheckCheck } from 'lucide-react'
 
 export function NotificationsPage() {
@@ -15,16 +14,11 @@ export function NotificationsPage() {
       ])
       return
     }
-    supabase.from('notifications').select('*').order('created_at', { ascending: false }).then(({ data }) => {
-      setItems(data || [])
-    })
+    setItems([])
   }, [isDemoMode])
 
   const markRead = async (id: string) => {
     setItems((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)))
-    if (!isDemoMode) {
-      await supabase.from('notifications').update({ is_read: true }).eq('id', id)
-    }
   }
 
   return (

@@ -97,7 +97,7 @@ export const reportsService = {
           )
         : Promise.resolve({ data: [] }),
       permissions.canViewMemberships
-        ? applyBranch(supabase.from('membership_transactions').select('*'))
+        ? Promise.resolve({ data: [] })
         : Promise.resolve({ data: [] }),
       permissions.canViewPayments
         ? applyBranch(
@@ -109,7 +109,7 @@ export const reportsService = {
           )
         : Promise.resolve({ data: [] }),
       permissions.canViewPayments
-        ? applyBranch(supabase.from('payment_refunds').select('*'))
+        ? Promise.resolve({ data: [] })
         : Promise.resolve({ data: [] }),
       permissions.canViewExpenses
         ? applyBranch(supabase.from('gym_expenses').select('*'))
@@ -126,7 +126,7 @@ export const reportsService = {
             // Explicitly exclude confidential salary column
             supabase
               .from('gym_staff')
-              .select('id, branch_id, profile_id, staff_code, full_name, designation, employment_status')
+              .select('id, branch_id, user_id, full_name, role, status')
           )
         : Promise.resolve({ data: [] }),
       applyBranch(supabase.from('gym_staff').select('id, branch_id, user_id, full_name, specialization, status').eq('role', 'trainer')),
