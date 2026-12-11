@@ -178,12 +178,35 @@ export const publicRegistrationService = {
     return (data || []) as PublicRegistration[]
   },
 
-  async approve(registrationId: string) {
+  async approve(
+    registrationId: string,
+    options?: {
+      package_id?: string
+      payment_method?: 'cash' | 'upi' | 'card' | 'mixed' | 'credit'
+      amount_paid?: number
+      transaction_ref?: string | null
+      notes?: string | null
+      allocations?: { method: 'cash' | 'upi' | 'card'; amount: number; reference_id?: string | null }[]
+    }
+  ) {
     const { data, error } = await supabase.rpc('gym_approve_public_registration', {
       p_registration_id: registrationId,
+      p_package_id: options?.package_id || null,
+      p_payment_method: options?.payment_method || 'credit',
+      p_amount_paid: options?.amount_paid ?? 0,
+      p_transaction_ref: options?.transaction_ref || null,
+      p_notes: options?.notes || null,
+      p_allocations: options?.allocations || [],
     })
     if (error) throw error
-    return data as { member_id: string; member_code: string }
+    return data as {
+      member_id: string
+      member_code: string
+      membership_id?: string
+      receipt_number?: string | null
+      payment_status?: string
+      outstanding_balance?: number
+    }
   },
 
   async reject(registrationId: string, reason: string) {

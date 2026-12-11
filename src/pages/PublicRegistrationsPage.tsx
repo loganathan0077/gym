@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { demoStore } from '@/lib/demoStore'
 import { publicRegistrationService } from '@/services/publicRegistrationService'
+import { packageService } from '@/services/packageService'
+import { calculateMembershipDetails } from '@/lib/membership-utils'
 import { formatCurrency, maskAadhaar } from '@/lib/payment-utils'
 import { PrintableJoiningForm } from '@/components/PrintableJoiningForm'
-import type { PublicRegistration } from '@/types/database'
+import type { MembershipPlan, PublicRegistration } from '@/types/database'
 import {
   Check,
   CreditCard,
@@ -39,6 +41,7 @@ export function PublicRegistrationsPage() {
   ])
 
   const [items, setItems] = useState<PublicRegistration[]>([])
+  const [plans, setPlans] = useState<MembershipPlan[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [statusTab, setStatusTab] = useState<'all' | 'pending' | 'approved' | 'rejected'>('pending')
@@ -89,17 +92,102 @@ export function PublicRegistrationsPage() {
     })
   }, [items, search, statusTab])
 
-  const handleApprove = async (reg: PublicRegistration) => {
+  // Approval & Payment Modal state
+  const [approvingReg, setApprovingReg] = useState<PublicRegistration | null>(null)
+  const [approvePlanId, setApprovePlanId] = useState('')
+  const [approveMethod, setApproveMethod] = useState<'cash' | 'upi' | 'card' | 'mixed' | 'credit'>('cash')
+  const [approveAmount, setApproveAmount] = useState('0')
+  const [approveRef, setApproveRef] = useState('')
+  const [approveNotes, setApproveNotes] = useState('')
+  const [mixedRows, setMixedRows] = useState<{ method: 'cash' | 'upi' | 'card'; amount: string }[]>([
+    { method: 'cash', amount: '' },
+    { method: 'upi', amount: '' },
+  ])
+  const [approvingSaving, setApprovingSaving] = useState(false)
+
+  const handleApprove = (reg: PublicRegistration) => {
+    setError(null)
+    const initialPlanId = (reg as any).package_id || reg.plan_id || plans[0]?.id || ''
+    const initialPlan = plans.find((p) => p.id === initialPlanId)
+    const initialPayable = initialPlan ? initialPlan.selling_price : reg.final_price
+    setApprovingReg(reg)
+    setApprovePlanId(initialPlanId)
+    setApproveMethod('cash')
+    setApproveAmount(String(initialPayable))
+    setApproveRef('')
+    setApproveNotes('')
+    setMixedRows([
+      { method: 'cash', amount: String(initialPayable) },
+      { method: 'upi', amount: '0' },
+    ])
+    if (orgId && plans.length === 0) {
+      void packageService.list(orgId).then((list) => setPlans(list.filter((p) => p.status === 'active'))).catch(() => {})
+    }
+  }
+
+  const selectedApprovePlan = useMemo(
+    () => plans.find((p) => p.id === approvePlanId) || null,
+    [plans, approvePlanId]
+  )
+
+  const approveCalc = useMemo(() => {
+    if (!approvingReg) return null
+    if (selectedApprovePlan) {
+      return calculateMembershipDetails(approvingReg.start_date, selectedApprovePlan)
+    }
+    return {
+      startDate: approvingReg.start_date,
+      expiryDate: approvingReg.expiry_date,
+      originalPrice: approvingReg.original_price,
+      discountAmount: approvingReg.discount_amount,
+      finalPrice: approvingReg.final_price,
+      bonusDays: 0,
+      bonusMonths: 0,
+    }
+  }, [approvingReg, selectedApprovePlan])
+
+  const submitApprove = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!approvingReg || !approveCalc) return
+    const paidNum = approveMethod === 'credit' ? Number(approveAmount) || 0 : Number(approveAmount) || 0
+    if (paidNum < 0 || paidNum > approveCalc.finalPrice) {
+      setError(`Payment amount must be between ₹0 and ${formatCurrency(approveCalc.finalPrice)}`)
+      return
+    }
+    if (approveMethod === 'mixed') {
+      const sum = mixedRows.reduce((acc, r) => acc + (Number(r.amount) || 0), 0)
+      if (Math.abs(sum - paidNum) > 0.01) {
+        setError(`Mixed payment allocations (${formatCurrency(sum)}) must equal amount received (${formatCurrency(paidNum)})`)
+        return
+      }
+    }
+
+    setApprovingSaving(true)
     setError(null)
     try {
       if (isDemoMode) {
-        demoStore.approvePublicRegistration(reg.id, profile?.id)
+        demoStore.approvePublicRegistration(approvingReg.id, profile?.id)
       } else {
-        await publicRegistrationService.approve(reg.id)
+        await publicRegistrationService.approve(approvingReg.id, {
+          package_id: approvePlanId || undefined,
+          payment_method: approveMethod,
+          amount_paid: paidNum,
+          transaction_ref: approveRef.trim() || null,
+          notes: approveNotes.trim() || null,
+          allocations:
+            approveMethod === 'mixed'
+              ? mixedRows
+                  .filter((r) => (Number(r.amount) || 0) > 0)
+                  .map((r) => ({ method: r.method, amount: Number(r.amount) || 0 }))
+              : [],
+        })
       }
+      setApprovingReg(null)
       await loadData()
     } catch (err: any) {
       setError(err.message || 'Failed to approve registration')
+    } finally {
+      setApprovingSaving(false)
     }
   }
 
@@ -396,6 +484,208 @@ export function PublicRegistrationsPage() {
           canViewPayments={hasPermission('payments', 'view')}
           onClose={() => setPrintReg(null)}
         />
+      )}
+
+      {approvingReg && approveCalc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-lg">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-semibold">Membership & Payment Confirmation</h2>
+              <button
+                type="button"
+                onClick={() => setApprovingReg(null)}
+                className="rounded p-1 hover:bg-accent"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={submitApprove} className="space-y-4">
+              <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Applicant:</span>
+                  <span className="font-semibold">{approvingReg.full_name} ({approvingReg.mobile})</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Registration ID:</span>
+                  <span className="font-mono">{approvingReg.application_code}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Branch:</span>
+                  <span>{approvingReg.branch?.name || 'Main Branch'}</span>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium">Membership Package</label>
+                <select
+                  value={approvePlanId}
+                  onChange={(e) => {
+                    const nextId = e.target.value
+                    setApprovePlanId(nextId)
+                    const nextPkg = plans.find((p) => p.id === nextId)
+                    if (nextPkg && approveMethod !== 'credit') {
+                      setApproveAmount(String(nextPkg.selling_price))
+                    }
+                  }}
+                  className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                >
+                  {plans.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.duration_value} {p.duration_unit}) — {formatCurrency(p.selling_price)}
+                    </option>
+                  ))}
+                  {plans.length === 0 && (
+                    <option value={approvePlanId}>
+                      {approvingReg.plan_name} — {formatCurrency(approvingReg.final_price)}
+                    </option>
+                  )}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Payment Method</label>
+                  <select
+                    value={approveMethod}
+                    onChange={(e) => {
+                      const m = e.target.value as 'cash' | 'upi' | 'card' | 'mixed' | 'credit'
+                      setApproveMethod(m)
+                      if (m === 'credit') {
+                        setApproveAmount('0')
+                      } else {
+                        setApproveAmount(String(approveCalc.finalPrice))
+                      }
+                    }}
+                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    <option value="cash">Cash</option>
+                    <option value="upi">UPI</option>
+                    <option value="card">Card</option>
+                    <option value="mixed">Mixed Payment</option>
+                    <option value="credit">Credit (Pay Later)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Amount Received (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max={approveCalc.finalPrice}
+                    step="any"
+                    value={approveAmount}
+                    onChange={(e) => setApproveAmount(e.target.value)}
+                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              {(approveMethod === 'upi' || approveMethod === 'card') && (
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Transaction / Reference ID</label>
+                  <input
+                    type="text"
+                    value={approveRef}
+                    onChange={(e) => setApproveRef(e.target.value)}
+                    placeholder="Optional UTR / Card Ref"
+                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                  />
+                </div>
+              )}
+
+              {approveMethod === 'mixed' && (
+                <div className="space-y-2 rounded-lg border border-border p-3">
+                  <div className="flex items-center justify-between text-xs font-medium">
+                    <span>Mixed Payment Breakdown</span>
+                    <button
+                      type="button"
+                      onClick={() => setMixedRows([...mixedRows, { method: 'card', amount: '0' }])}
+                      className="text-primary hover:underline"
+                    >
+                      + Add Row
+                    </button>
+                  </div>
+                  {mixedRows.map((row, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <select
+                        value={row.method}
+                        onChange={(e) => {
+                          const next = [...mixedRows]
+                          next[idx].method = e.target.value as 'cash' | 'upi' | 'card'
+                          setMixedRows(next)
+                        }}
+                        className="rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs"
+                      >
+                        <option value="cash">Cash</option>
+                        <option value="upi">UPI</option>
+                        <option value="card">Card</option>
+                      </select>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={row.amount}
+                        onChange={(e) => {
+                          const next = [...mixedRows]
+                          next[idx].amount = e.target.value
+                          setMixedRows(next)
+                        }}
+                        className="flex-1 rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Final Payable Amount:</span>
+                  <span className="font-semibold">{formatCurrency(approveCalc.finalPrice)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Amount Received:</span>
+                  <span className="font-semibold text-emerald-600">
+                    {formatCurrency(Number(approveAmount) || 0)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Outstanding Balance:</span>
+                  <span className="font-semibold text-rose-600">
+                    {formatCurrency(Math.max(0, approveCalc.finalPrice - (Number(approveAmount) || 0)))}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Payment Status:</span>
+                  <span className="font-semibold capitalize">
+                    {Math.max(0, approveCalc.finalPrice - (Number(approveAmount) || 0)) === 0
+                      ? 'Paid'
+                      : (Number(approveAmount) || 0) > 0
+                        ? 'Partially Paid'
+                        : 'Pending'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setApprovingReg(null)}
+                  className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-accent"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={approvingSaving}
+                  className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                >
+                  {approvingSaving ? 'Saving...' : 'Save & Approve'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   )
