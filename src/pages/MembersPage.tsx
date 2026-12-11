@@ -85,6 +85,7 @@ export function MembersPage() {
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
+  const [memberTab, setMemberTab] = useState<'all' | 'active' | 'pending'>('all')
   const [showModal, setShowModal] = useState(false)
   const [editingMember, setEditingMember] = useState<any | null>(null)
   const [selectedIdCard, setSelectedIdCard] = useState<Member | null>(null)
@@ -384,13 +385,30 @@ export function MembersPage() {
     }
   }
 
+  const todayStr = new Date().toISOString().split('T')[0]
+  const hasActiveMembership = (memberId: string) =>
+    allMemberships.some(
+      (ms) =>
+        ms.member_id === memberId &&
+        ms.status === 'active' &&
+        (!ms.expiry_date || ms.expiry_date >= todayStr)
+    )
+
+  const activeMembersCount = members.filter((m) => hasActiveMembership(m.id)).length
+  const pendingMembersCount = members.length - activeMembersCount
+
   const filtered = members.filter((m) => {
     const matchesSearch =
       m.full_name.toLowerCase().includes(search.toLowerCase()) ||
       m.member_code.toLowerCase().includes(search.toLowerCase()) ||
       m.mobile.includes(search)
     const matchesStatus = statusFilter === 'all' || m.status === statusFilter
-    return matchesSearch && matchesStatus
+    const isActive = hasActiveMembership(m.id)
+    const matchesTab =
+      memberTab === 'all' ||
+      (memberTab === 'active' && isActive) ||
+      (memberTab === 'pending' && !isActive)
+    return matchesSearch && matchesStatus && matchesTab
   })
 
   return (
@@ -412,6 +430,36 @@ export function MembersPage() {
       </div>
 
       {error && <div className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
+
+      <div className="flex flex-wrap gap-2">
+        {[
+          { key: 'all' as const, label: 'All Members', count: members.length },
+          { key: 'active' as const, label: 'Active Members', count: activeMembersCount },
+          { key: 'pending' as const, label: 'Pending Members', count: pendingMembersCount },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setMemberTab(tab.key)}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+              memberTab === tab.key
+                ? 'bg-primary text-primary-foreground'
+                : 'border border-border bg-card text-foreground hover:bg-accent'
+            }`}
+          >
+            <span>{tab.label}</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs ${
+                memberTab === tab.key
+                  ? 'bg-primary-foreground/20 text-primary-foreground'
+                  : 'bg-muted text-muted-foreground'
+              }`}
+            >
+              {tab.count}
+            </span>
+          </button>
+        ))}
+      </div>
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
