@@ -351,46 +351,32 @@ export function MembershipsPage() {
       }
 
       // Supabase mode: insert new membership (never overwriting previous history)
+      const outstanding = Math.max(0, roundCurrency(calculation.finalPrice - paid))
+      const payStatus =
+        outstanding === 0 ? 'paid' : paid > 0 ? 'partially_paid' : 'pending'
+
       const { data: mship, error: mErr } = await supabase
         .from('gym_memberships')
         .insert({
           organization_id: orgId,
           branch_id: selectedMember.branch_id,
           member_id: selectedMember.id,
-          plan_id: plan.id,
+          package_id: plan.id,
           offer_id: offer?.id || null,
           start_date: calculation.startDate,
           expiry_date: calculation.expiryDate,
-          original_price: calculation.originalPrice,
+          original_amount: calculation.originalPrice,
           discount_amount: calculation.discountAmount,
-          final_price: calculation.finalPrice,
+          final_amount: calculation.finalPrice,
           paid_amount: paid,
-          status: 'active',
-          created_by: profile?.id,
+          outstanding_balance: outstanding,
+          payment_status: payStatus,
+          status: paid > 0 ? 'active' : 'pending',
         })
         .select('*, member:gym_members(member_code, full_name, mobile), plan:gym_packages(name)')
         .single()
 
       if (mErr) throw mErr
-
-      // Record membership transaction snapshot
-      await supabase.from('membership_transactions').insert({
-        organization_id: orgId,
-        branch_id: selectedMember.branch_id,
-        membership_id: mship.id,
-        member_id: selectedMember.id,
-        plan_name: plan.name,
-        duration_value: plan.duration_value,
-        duration_unit: plan.duration_unit,
-        bonus_days: calculation.bonusDays,
-        bonus_months: calculation.bonusMonths,
-        offer_name: offer?.name || null,
-        original_price: calculation.originalPrice,
-        discount_amount: calculation.discountAmount,
-        final_price: calculation.finalPrice,
-        transaction_type: isRenewalMode ? 'renewal' : 'new',
-        created_by: profile?.id,
-      })
 
       // Update member status to active
       await supabase
@@ -407,25 +393,17 @@ export function MembershipsPage() {
             branch_id: selectedMember.branch_id,
             member_id: selectedMember.id,
             membership_id: mship.id,
-            transaction_code: txCode,
+            receipt_number: txCode,
             amount: paid,
             payment_method: paymentMethod,
-            payment_type: paid >= calculation.finalPrice ? 'full' : 'partial',
-            reference_id:
+            payment_date: new Date().toISOString().split('T')[0],
+            transaction_ref:
               paymentMethod === 'upi' || paymentMethod === 'card'
                 ? referenceId.trim() || null
                 : null,
-            cash_received:
-              paymentMethod === 'cash'
-                ? cashReceived.trim() === ''
-                  ? paid
-                  : roundCurrency(Number(cashReceived))
-                : null,
-            previous_paid_amount: 0,
-            remaining_balance: Math.max(0, calculation.finalPrice - paid),
-            collected_by: profile?.id,
-            collected_by_name: profile?.full_name,
-            status: 'completed',
+            notes: null,
+            received_by: profile?.id || null,
+            status: payStatus,
           })
           .select()
           .single()
