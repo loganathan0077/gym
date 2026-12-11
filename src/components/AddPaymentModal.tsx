@@ -323,10 +323,6 @@ export function AddPaymentModal({
         )
         return
       }
-      if (!overrideReason.trim()) {
-        setError('Please enter an authorization reason for paying an expired/inactive membership.')
-        return
-      }
     }
 
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
@@ -346,10 +342,6 @@ export function AddPaymentModal({
             selectedBalances.outstandingBalance
           )}.`
         )
-        return
-      }
-      if (!overrideReason.trim()) {
-        setError('Please enter an authorization reason to permit overpayment.')
         return
       }
     }
@@ -1062,24 +1054,6 @@ export function AddPaymentModal({
                       {formatCurrency(liveCalculation?.remainingBalance ?? 0)}
                     </span>
                   </div>
-                  <div className="flex justify-between pt-1">
-                    <span className="text-muted-foreground">Resulting Status</span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        liveCalculation?.resultingPaymentStatus === 'paid'
-                          ? 'bg-emerald-500/10 text-emerald-600'
-                          : liveCalculation?.resultingPaymentStatus === 'partially_paid'
-                          ? 'bg-amber-500/10 text-amber-600'
-                          : 'bg-muted text-muted-foreground'
-                      }`}
-                    >
-                      {liveCalculation?.resultingPaymentStatus === 'paid'
-                        ? 'Paid'
-                        : liveCalculation?.resultingPaymentStatus === 'partially_paid'
-                        ? 'Partially Paid'
-                        : 'Pending'}
-                    </span>
-                  </div>
                 </div>
 
                 {/* Overpayment Guard */}
@@ -1100,23 +1074,6 @@ export function AddPaymentModal({
                     ) : (
                       <p>Only Admin / Accountant / Super Admin can authorize overpayment.</p>
                     )}
-                  </div>
-                )}
-
-                {/* Override Reason when any override is active */}
-                {canAuthorizeOverride && (allowExpiredOverride || allowOverpayment) && (
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-amber-700 dark:text-amber-300">
-                      Authorization Reason *
-                    </label>
-                    <input
-                      type="text"
-                      value={overrideReason}
-                      onChange={(e) => setOverrideReason(e.target.value)}
-                      placeholder="Reason for audit log..."
-                      required
-                      className="w-full rounded-lg border border-amber-500/50 bg-background px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-amber-500"
-                    />
                   </div>
                 )}
               </div>
