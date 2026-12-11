@@ -14,7 +14,7 @@ const PAYMENT_SELECT = `
     id, package_id, start_date, expiry_date, original_amount, discount_amount, final_amount, paid_amount, outstanding_balance, payment_status, status,
     plan:gym_packages(id, name, duration_value, duration_unit)
   ),
-  branch:gym_branches(id, name, code, address, contact_number, email),
+  branch:gym_branches(id, name, code, address, contact_number),
   allocations:gym_payment_allocations(id, organization_id, branch_id, payment_id, method, amount, reference_id, created_at)
 `
 
