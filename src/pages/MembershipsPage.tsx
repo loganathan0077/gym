@@ -394,14 +394,14 @@ export function MembershipsPage() {
 
       // Update member status to active
       await supabase
-        .from('members')
+        .from('gym_members')
         .update({ status: 'active', updated_at: new Date().toISOString() })
         .eq('id', selectedMember.id)
 
       if (paid > 0) {
         const txCode = generateReceiptNumber()
         const { data: payRow, error: pErr } = await supabase
-          .from('payments')
+          .from('gym_payments')
           .insert({
             organization_id: orgId,
             branch_id: selectedMember.branch_id,

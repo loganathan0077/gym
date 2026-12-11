@@ -233,11 +233,11 @@ export function MembersPage() {
       return
     }
     const [{ data: freshMember }, { data: branch }, { data: mship }, { data: pay }] = await Promise.all([
-      supabase.from('members').select('*').eq('id', member.id).single(),
-      supabase.from('branches').select('*').eq('id', member.branch_id).maybeSingle(),
+      supabase.from('gym_members').select('*').eq('id', member.id).single(),
+      supabase.from('gym_branches').select('*').eq('id', member.branch_id).maybeSingle(),
       supabase.from('gym_memberships').select('*, plan:gym_packages(name)').eq('member_id', member.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
       hasPermission('payments', 'view')
-        ? supabase.from('payments').select('*').eq('member_id', member.id).order('payment_date', { ascending: false }).limit(1).maybeSingle()
+        ? supabase.from('gym_payments').select('*').eq('member_id', member.id).order('payment_date', { ascending: false }).limit(1).maybeSingle()
         : Promise.resolve({ data: null }),
     ])
     setPrintData({
@@ -329,7 +329,7 @@ export function MembersPage() {
 
     try {
       if (editingMember) {
-        const { error: updErr } = await supabase.from('members').update(payload).eq('id', editingMember.id)
+        const { error: updErr } = await supabase.from('gym_members').update(payload).eq('id', editingMember.id)
         if (updErr) throw updErr
         setShowModal(false)
         await loadMembers()
@@ -338,7 +338,7 @@ export function MembersPage() {
 
       const nextCode = `GYM-${1001 + members.length}`
       const { data: created, error: insertErr } = await supabase
-        .from('members')
+        .from('gym_members')
         .insert({
           organization_id: orgId,
           branch_id: targetBranchId,
