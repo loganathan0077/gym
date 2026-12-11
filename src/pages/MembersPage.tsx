@@ -78,6 +78,8 @@ export function MembersPage() {
   const navigate = useNavigate()
   const orgId = organization?.id || profile?.organization_id || (isDemoMode ? 'demo-org-id' : '')
   const [members, setMembers] = useState<any[]>([])
+  const [allMemberships, setAllMemberships] = useState<any[]>([])
+  const [allPayments, setAllPayments] = useState<any[]>([])
   const [selectedBranchForMember, setSelectedBranchForMember] = useState<string>('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -140,8 +142,24 @@ export function MembersPage() {
       if (isDemoMode) {
         const trainerProfileId = profile?.role?.slug === 'trainer' ? profile.id : null
         setMembers(demoStore.getMembers(orgId, activeBranchFilterIds, trainerProfileId))
+        setAllMemberships(demoStore.getMemberships(orgId, activeBranchFilterIds))
+        setAllPayments(demoStore.getPayments(orgId, activeBranchFilterIds))
       } else {
-        setMembers(await memberService.list(orgId, activeBranchFilterIds))
+        const [memList, msRes, payRes] = await Promise.all([
+          memberService.list(orgId, activeBranchFilterIds),
+          supabase
+            .from('gym_memberships')
+            .select('*, plan:gym_packages(name)')
+            .eq('organization_id', orgId)
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('gym_payments')
+            .select('id, membership_id, amount, status')
+            .eq('organization_id', orgId),
+        ])
+        setMembers(memList)
+        setAllMemberships(msRes.data || [])
+        setAllPayments(payRes.data || [])
       }
     } catch (err: any) {
       setError(err.message || 'Failed to load members')
@@ -426,27 +444,69 @@ export function MembersPage() {
               <th className="px-4 py-3">Name</th>
               <th className="px-4 py-3">Mobile</th>
               <th className="px-4 py-3">DOB</th>
+              <th className="px-4 py-3">Current Package</th>
+              <th className="px-4 py-3">Membership Status</th>
+              <th className="px-4 py-3">Payment Status</th>
+              <th className="px-4 py-3">Amount Paid</th>
+              <th className="px-4 py-3">Balance Due</th>
               <th className="px-4 py-3">Joining Date</th>
-              <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {loading ? (
-              <tr><td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">Loading members...</td></tr>
-            ) : filtered.map((member) => (
+              <tr><td colSpan={11} className="px-4 py-8 text-center text-muted-foreground">Loading members...</td></tr>
+            ) : filtered.map((member) => {
+              const latestMs = allMemberships.find((ms) => ms.member_id === member.id) || null
+              const todayStr = new Date().toISOString().split('T')[0]
+              const packageName = latestMs?.plan?.name || 'No Package'
+              const msStatus = !latestMs
+                ? 'No Membership'
+                : latestMs.status === 'cancelled'
+                  ? 'Cancelled'
+                  : latestMs.expiry_date && latestMs.expiry_date < todayStr
+                    ? 'Expired'
+                    : latestMs.status === 'active'
+                      ? 'Active'
+                      : String(latestMs.status || 'Pending')
+              const msPayments = latestMs
+                ? allPayments.filter(
+                    (p) => p.membership_id === latestMs.id && (p.status === 'paid' || p.status === 'partially_paid')
+                  )
+                : []
+              const paidFromRecords = msPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0)
+              const amountPaid = latestMs ? Math.max(paidFromRecords, Number(latestMs.paid_amount || 0)) : 0
+              const finalPayable = latestMs ? Number(latestMs.final_amount ?? latestMs.final_price ?? 0) : 0
+              const balanceDue = latestMs ? Math.max(0, finalPayable - amountPaid) : 0
+              const payStatus = !latestMs
+                ? 'N/A'
+                : balanceDue === 0
+                  ? 'Paid'
+                  : amountPaid > 0
+                    ? 'Partially Paid'
+                    : 'Pending'
+
+              return (
               <tr key={member.id} className="hover:bg-muted/30">
-                <td className="px-4 py-3 font-mono font-medium">{member.member_code}</td>
-                <td className="px-4 py-3 font-medium">{member.full_name}</td>
-                <td className="px-4 py-3">{member.mobile}</td>
-                <td className="px-4 py-3 text-muted-foreground">{member.dob || '—'}</td>
-                <td className="px-4 py-3">{member.joining_date}</td>
-                <td className="px-4 py-3">
-                  <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${member.status === 'active' ? 'bg-emerald-500/10 text-emerald-600' : member.status === 'expired' ? 'bg-rose-500/10 text-rose-600' : 'bg-amber-500/10 text-amber-600'}`}>
-                    {member.status}
+                <td className="px-4 py-3 font-mono font-medium whitespace-nowrap">{member.member_code}</td>
+                <td className="px-4 py-3 font-medium whitespace-nowrap">{member.full_name}</td>
+                <td className="px-4 py-3 whitespace-nowrap">{member.mobile}</td>
+                <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{member.dob || '—'}</td>
+                <td className="px-4 py-3 whitespace-nowrap">{packageName}</td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${msStatus === 'Active' ? 'bg-emerald-500/10 text-emerald-600' : msStatus === 'Expired' || msStatus === 'Cancelled' ? 'bg-rose-500/10 text-rose-600' : 'bg-muted text-muted-foreground'}`}>
+                    {msStatus}
                   </span>
                 </td>
-                <td className="px-4 py-3 text-right space-x-1.5">
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${payStatus === 'Paid' ? 'bg-emerald-500/10 text-emerald-600' : payStatus === 'Partially Paid' ? 'bg-amber-500/10 text-amber-600' : payStatus === 'Pending' ? 'bg-rose-500/10 text-rose-600' : 'bg-muted text-muted-foreground'}`}>
+                    {payStatus}
+                  </span>
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap">₹{amountPaid}</td>
+                <td className="px-4 py-3 whitespace-nowrap font-medium text-rose-600">₹{balanceDue}</td>
+                <td className="px-4 py-3 whitespace-nowrap">{member.joining_date || (member as any).created_at?.slice(0, 10) || '—'}</td>
+                <td className="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
                   <button onClick={() => openProfile(member)} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs hover:bg-accent">
                     <Eye className="h-3.5 w-3.5" /> Profile
                   </button>
@@ -458,6 +518,14 @@ export function MembersPage() {
                   <button onClick={() => navigate(`/memberships?memberId=${member.id}`)} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs hover:bg-accent">
                     <CreditCard className="h-3.5 w-3.5" /> Plan
                   </button>
+                  {latestMs && balanceDue > 0 && (
+                    <button
+                      onClick={() => navigate(`/payments?memberId=${member.id}&membershipId=${latestMs.id}`)}
+                      className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-700"
+                    >
+                      Collect Payment
+                    </button>
+                  )}
                   <button onClick={() => setSelectedIdCard(member)} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs hover:bg-accent">
                     <IdCard className="h-3.5 w-3.5" /> ID
                   </button>
@@ -466,7 +534,8 @@ export function MembersPage() {
                   </button>
                 </td>
               </tr>
-            ))}
+              )
+            })}
           </tbody>
         </table>
       </div>
