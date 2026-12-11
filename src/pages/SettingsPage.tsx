@@ -9,33 +9,27 @@ import { QrCodeManagementPanel } from '@/components/QrCodeManagementPanel'
 import { DEFAULT_TERMS_AND_CONDITIONS } from '@/services/publicRegistrationService'
 import type { Organization } from '@/types/database'
 import {
-  Building,
   Building2,
   CheckCircle2,
   Dumbbell,
   FileText,
   Globe,
-  Plus,
   QrCode,
   Settings,
   Trash2,
   Upload,
-  X,
 } from 'lucide-react'
 
-type SettingsTab = 'organization' | 'branches' | 'qr' | 'organizations' | 'audit'
+type SettingsTab = 'organization' | 'branches' | 'qr' | 'audit'
 
 export function SettingsPage() {
   const {
     profile,
     organization,
-    organizations,
     organizationSettings,
-    isPlatformSuperAdmin,
     isOrgOwnerOrAdmin,
     hasPermission,
     isDemoMode,
-    switchOrganization,
     refreshTenantContext,
   } = useAuth()
 
@@ -45,7 +39,7 @@ export function SettingsPage() {
 
   useEffect(() => {
     const paramTab = searchParams.get('tab') as SettingsTab | null
-    if (paramTab && ['organization', 'branches', 'qr', 'organizations', 'audit'].includes(paramTab)) {
+    if (paramTab && ['organization', 'branches', 'qr', 'audit'].includes(paramTab)) {
       setActiveTab(paramTab)
     }
   }, [searchParams])
@@ -78,18 +72,6 @@ export function SettingsPage() {
   // Audit logs
   const [auditLogs, setAuditLogs] = useState<any[]>([])
 
-  // Create Organization modal (Platform Super Admin)
-  const [createOrgOpen, setCreateOrgOpen] = useState(false)
-  const [newOrgName, setNewOrgName] = useState('')
-  const [newOrgPhone, setNewOrgPhone] = useState('')
-  const [newOrgEmail, setNewOrgEmail] = useState('')
-  const [newOrgAddress, setNewOrgAddress] = useState('')
-  const [newOrgCity, setNewOrgCity] = useState('')
-  const [newOrgState, setNewOrgState] = useState('')
-  const [newOrgPin, setNewOrgPin] = useState('')
-  const [newOrgGst, setNewOrgGst] = useState('')
-  const [newOrgBranch, setNewOrgBranch] = useState('Main Branch')
-  const [creatingOrg, setCreatingOrg] = useState(false)
 
   useEffect(() => {
     if (!organization) return
@@ -200,57 +182,6 @@ export function SettingsPage() {
     }
   }
 
-  const handleCreateOrganization = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newOrgName.trim()) return
-    setCreatingOrg(true)
-    setOrgError(null)
-    try {
-      if (isDemoMode) {
-        const created = demoStore.createOrganization({
-          name: newOrgName.trim(),
-          phone: newOrgPhone.trim() || undefined,
-          email: newOrgEmail.trim() || undefined,
-          address: newOrgAddress.trim() || undefined,
-          city: newOrgCity.trim() || undefined,
-          state: newOrgState.trim() || undefined,
-          pin_code: newOrgPin.trim() || undefined,
-          gst_number: newOrgGst.trim() || undefined,
-          initialBranchName: newOrgBranch.trim() || 'Main Branch',
-          actorId: profile?.id,
-        })
-        await switchOrganization(created.organization.id)
-      } else {
-        const res = await organizationService.createOrganization({
-          name: newOrgName.trim(),
-          phone: newOrgPhone.trim() || undefined,
-          email: newOrgEmail.trim() || undefined,
-          address: newOrgAddress.trim() || undefined,
-          city: newOrgCity.trim() || undefined,
-          state: newOrgState.trim() || undefined,
-          pin_code: newOrgPin.trim() || undefined,
-          gst_number: newOrgGst.trim() || undefined,
-          initial_branch_name: newOrgBranch.trim() || 'Main Branch',
-        })
-        await switchOrganization(res.organization_id)
-      }
-      setCreateOrgOpen(false)
-      setNewOrgName('')
-      setNewOrgPhone('')
-      setNewOrgEmail('')
-      setNewOrgAddress('')
-      setNewOrgCity('')
-      setNewOrgState('')
-      setNewOrgPin('')
-      setNewOrgGst('')
-      setNewOrgBranch('Main Branch')
-      setOrgMessage('New organization created and activated.')
-    } catch (err: any) {
-      setOrgError(err.message || 'Failed to create organization')
-    } finally {
-      setCreatingOrg(false)
-    }
-  }
 
   const canEditOrg =
     isOrgOwnerOrAdmin || hasPermission('organizations', 'manage') || hasPermission('settings', 'manage')
@@ -310,20 +241,7 @@ export function SettingsPage() {
           </>
         )}
 
-        {(isPlatformSuperAdmin || organizations.length > 1) && (
-          <button
-            type="button"
-            onClick={() => selectTab('organizations')}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
-              activeTab === 'organizations'
-                ? 'bg-primary text-primary-foreground'
-                : 'border border-border bg-card hover:bg-accent'
-            }`}
-          >
-            <Building className="h-4 w-4" />
-            Organizations
-          </button>
-        )}
+        
 
         <button
           type="button"
@@ -580,87 +498,7 @@ export function SettingsPage() {
       {activeTab === 'qr' && <QrCodeManagementPanel />}
 
       {/* Tab 3: Organizations Management (Platform Super Admin / Multi-org) */}
-      {activeTab === 'organizations' && (
-        <div className="space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-lg font-semibold">Tenant Organizations</h2>
-              <p className="text-xs text-muted-foreground">
-                Create isolated gym organizations and switch active tenant context
-              </p>
-            </div>
-            {isPlatformSuperAdmin && (
-              <button
-                type="button"
-                onClick={() => setCreateOrgOpen(true)}
-                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-              >
-                <Plus className="h-4 w-4" />
-                Create Organization
-              </button>
-            )}
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {organizations.map((org) => {
-              const isCurrent = org.id === organization?.id
-              return (
-                <div
-                  key={org.id}
-                  className={`rounded-xl border p-5 space-y-3 ${
-                    isCurrent ? 'border-primary bg-primary/5' : 'border-border bg-card'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-3">
-                      {org.logo_url ? (
-                        <img
-                          src={org.logo_url}
-                          alt={org.name}
-                          className="h-10 w-10 rounded-lg border border-border bg-white object-contain p-1"
-                        />
-                      ) : (
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                          <Building className="h-5 w-5" />
-                        </div>
-                      )}
-                      <div>
-                        <p className="font-semibold">{org.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {[org.city, org.state].filter(Boolean).join(', ') || org.slug}
-                        </p>
-                      </div>
-                    </div>
-                    <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium capitalize text-emerald-600">
-                      {org.status}
-                    </span>
-                  </div>
-                  <div className="text-xs text-muted-foreground space-y-0.5">
-                    {org.phone && <p>Phone: {org.phone}</p>}
-                    {org.email && <p>Email: {org.email}</p>}
-                    {org.gst_number && <p className="font-mono">GST: {org.gst_number}</p>}
-                  </div>
-                  <div className="pt-2">
-                    {isCurrent ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
-                        <CheckCircle2 className="h-4 w-4" /> Active Organization
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => switchOrganization(org.id)}
-                        className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-accent"
-                      >
-                        Switch to Organization
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
+      
 
       {/* Tab 4: Audit Logs */}
       {activeTab === 'audit' && (
@@ -702,123 +540,6 @@ export function SettingsPage() {
                 )}
               </tbody>
             </table>
-          </div>
-        </div>
-      )}
-
-      {/* Create Organization Modal */}
-      {createOrgOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto">
-          <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-xl">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-semibold">Create New Organization</h3>
-              <button
-                type="button"
-                onClick={() => setCreateOrgOpen(false)}
-                className="rounded p-1 hover:bg-accent"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <form onSubmit={handleCreateOrganization} className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-medium">Organization / Gym Name *</label>
-                  <input
-                    required
-                    value={newOrgName}
-                    onChange={(e) => setNewOrgName(e.target.value)}
-                    placeholder="e.g., Metro Gym"
-                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium">Initial Branch Name *</label>
-                  <input
-                    required
-                    value={newOrgBranch}
-                    onChange={(e) => setNewOrgBranch(e.target.value)}
-                    placeholder="e.g., Kinathukadavu"
-                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium">GST Number</label>
-                  <input
-                    value={newOrgGst}
-                    onChange={(e) => setNewOrgGst(e.target.value.toUpperCase())}
-                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm font-mono uppercase"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium">Phone</label>
-                  <input
-                    value={newOrgPhone}
-                    onChange={(e) => setNewOrgPhone(e.target.value)}
-                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium">Email</label>
-                  <input
-                    type="email"
-                    value={newOrgEmail}
-                    onChange={(e) => setNewOrgEmail(e.target.value)}
-                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-medium">Address</label>
-                  <input
-                    value={newOrgAddress}
-                    onChange={(e) => setNewOrgAddress(e.target.value)}
-                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium">City</label>
-                  <input
-                    value={newOrgCity}
-                    onChange={(e) => setNewOrgCity(e.target.value)}
-                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium">State / PIN</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      value={newOrgState}
-                      onChange={(e) => setNewOrgState(e.target.value)}
-                      placeholder="State"
-                      className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
-                    />
-                    <input
-                      value={newOrgPin}
-                      onChange={(e) => setNewOrgPin(e.target.value)}
-                      placeholder="PIN"
-                      className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setCreateOrgOpen(false)}
-                  className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-accent"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={creatingOrg}
-                  className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-                >
-                  {creatingOrg ? 'Creating...' : 'Create Organization'}
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}
